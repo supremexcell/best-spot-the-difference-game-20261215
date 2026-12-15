@@ -109,6 +109,27 @@ const LEVELS = [
     makeDifference('prints',    110, 294, 18, 'the footprints changed', 'footprints'),
     makeDifference('gift',      340, 284, 18, 'a gift appeared', 'gift'),
   ]),
+  makeLevel('Beach Boardwalk', 330, 8808, [
+    makeDifference('sun',       48,  36,  20, 'the sun is gone', 'sun'),
+    makeDifference('gulls',     180, 42,  18, 'another gull appeared', 'gull'),
+    makeDifference('kite',      298, 48,  20, 'the kite changed colour', 'kite'),
+    makeDifference('kiteTail',  286, 92,  16, 'two kite bows are gone', 'kite bows'),
+    makeDifference('sail',      150, 122, 22, 'the big sail changed colour', 'sail'),
+    makeDifference('sail2',     262, 118, 20, 'the small sail shrank', 'small sail'),
+    makeDifference('towerFlag', 82,  124, 14, 'the tower flag is gone', 'tower flag'),
+    makeDifference('roof',      82,  150, 17, 'the tower roof changed colour', 'tower roof'),
+    makeDifference('umbrella',  142, 196, 22, 'the umbrella stripes changed', 'umbrella'),
+    makeDifference('cartSign',  200, 218, 22, 'the cart sign changed', 'cart sign'),
+    makeDifference('scoop',     218, 200, 15, 'the ice-cream scoop changed colour', 'scoop'),
+    makeDifference('umbrella2', 302, 192, 22, 'the far umbrella changed colour', 'far umbrella'),
+    makeDifference('coconut',   348, 128, 17, 'a coconut is gone', 'coconut'),
+    makeDifference('bucket',    140, 264, 16, 'the bucket changed colour', 'bucket'),
+    makeDifference('castleFlag',98,  240, 15, 'the sandcastle flag is gone', 'castle flag'),
+    makeDifference('starfish',  228, 266, 16, 'a starfish appeared', 'starfish'),
+    makeDifference('towel',     196, 292, 22, 'the towel pattern changed', 'towel'),
+    makeDifference('beachBall', 262, 290, 20, 'the beach ball changed colour', 'beach ball'),
+    makeDifference('crab',      322, 272, 18, 'a crab appeared', 'crab'),
+  ]),
 ];
 
 function levelCount() { return LEVELS.length; }
