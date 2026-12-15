@@ -3,8 +3,11 @@
    Two pictures side by side; click a difference on either one. A big
    counter always shows how many remain, a checklist on the right ticks
    each find off by name, and a magnifier (Z) zooms both pictures at
-   the same spot. Five levels, 5/7/9/11/13 differences, combo scoring,
-   hints, countdown timer, star ratings. */
+   the same spot. Seven levels, 5/7/9/11/13/15/17 differences (77 in
+   all), combo scoring with a streak indicator, a live accuracy
+   readout, hints, a countdown timer, star ratings and a letter grade
+   (S/A/B/C) with a confetti celebration at each level's end. The
+   particle, ring and confetti effects live in effects.js. */
 
 const canvas = document.getElementById('cv');
 const g = canvas.getContext('2d');
@@ -17,7 +20,7 @@ const PANEL_X = [8, 306];                    // left / right panel origins
 const CHECK_X = 604, CHECK_W = 156;          // found-differences checklist
 const CHECK_Y = 72, CHECK_H = 250;
 const LENS_RADIUS = 54, LENS_ZOOM = 2.2;     // magnifier
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// REDUCED_MOTION is declared in effects.js, loaded before this file.
 
 /* ---------- game state ---------- */
 
@@ -29,8 +32,9 @@ let timeLeft = 0, hintsLeft = 3, hintsUsed = 0, wrongClicks = 0;
 let combo = 0, lastFindAt = -99;
 let hintDiff = null, hintUntil = 0;
 let message = '', messageUntil = 0;
-let stars = [0, 0, 0, 0, 0], unlockedLevel = 0;
-let particles = [], floaters = [], rings = [], shake = 0, wrongFlash = null;
+let stars = Array(levelCount()).fill(0), unlockedLevel = 0;
+let totalFinds = 0, totalWrong = 0;          // whole-game accuracy
+let lastGrade = '', lastAccuracy = 100;      // set by completeLevel()
 let frozenForShot = false, lastTickSecond = -1, nowT = 0;
 let lastFoundId = null, lastFoundAt = -99;
 let magnifierOn = false;
@@ -50,7 +54,7 @@ function startLevel(index) {
   hintsLeft = 3; hintsUsed = 0; wrongClicks = 0; combo = 0; lastFindAt = -99;
   timeLeft = LEVELS[index].time;
   levelScore = 0; timeBonus = 0; hintDiff = null;
-  particles = []; floaters = []; rings = []; wrongFlash = null;
+  clearEffects();
   lastTickSecond = -1; lastFoundId = null;
   screen = 'play';
   message = 'Find ' + LEVELS[index].diffs.length + ' differences!';
@@ -79,20 +83,28 @@ function panelAtStage(stageX, stageY) {
   return -1;
 }
 
-function burstParticles(x, y) {
-  if (REDUCED_MOTION) return;
-  for (let i = 0; i < 16; i++) {
-    const angle = Math.random() * Math.PI * 2, speed = 40 + Math.random() * 110;
-    particles.push({
-      x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 40,
-      t: 0, life: 0.55 + Math.random() * 0.3,
-      c: ['#7dff9a', '#ffe066', '#8ad8ff', '#ffb3d9'][i % 4],
-    });
-  }
+/* Accuracy is finds over all clicks this level; 100% before any click. */
+function levelAccuracy() {
+  const clicks = foundIds.size + wrongClicks;
+  return clicks === 0 ? 100 : Math.round(foundIds.size / clicks * 100);
+}
+
+function gameAccuracy() {
+  const clicks = totalFinds + totalWrong;
+  return clicks === 0 ? 100 : Math.round(totalFinds / clicks * 100);
+}
+
+/* Letter grade from accuracy, with time left as the tiebreak for S. */
+function computeGrade(accuracy, timeFraction) {
+  if (accuracy >= 95 && timeFraction >= 0.2) return 'S';
+  if (accuracy >= 85) return 'A';
+  if (accuracy >= 70) return 'B';
+  return 'C';
 }
 
 function registerFind(diff, stageX, stageY) {
   foundIds.add(diff.id);
+  totalFinds++;
   lastFoundId = diff.id; lastFoundAt = nowT;
   combo = (nowT - lastFindAt < 4) ? Math.min(combo + 1, 4) : 1;
   lastFindAt = nowT;
@@ -100,10 +112,10 @@ function registerFind(diff, stageX, stageY) {
   score += points; levelScore += points;
   for (let p = 0; p < 2; p++) {
     const pos = sceneToStage(p, diff.x, diff.y);
-    rings.push({ x: pos.x, y: pos.y, t: 0 });
+    spawnRing(pos.x, pos.y);
   }
-  burstParticles(stageX, stageY);
-  floaters.push({ x: stageX, y: stageY - 14, text: '+' + points + (combo > 1 ? '  x' + combo : ''), t: 0, c: '#7dff9a' });
+  spawnBurst(stageX, stageY);
+  spawnFloater(stageX, stageY - 14, '+' + points + (combo > 1 ? '  x' + combo : ''), '#7dff9a');
   message = 'Found: ' + diff.label + '!';
   messageUntil = nowT + 2.2;
   playFindChime();
@@ -112,12 +124,11 @@ function registerFind(diff, stageX, stageY) {
 }
 
 function registerWrongClick(stageX, stageY) {
-  wrongClicks++; combo = 0;
+  wrongClicks++; totalWrong++; combo = 0;
   score = Math.max(0, score - 10);
   levelScore = Math.max(0, levelScore - 10);
-  wrongFlash = { x: stageX, y: stageY, t: 0 };
-  if (!REDUCED_MOTION) shake = Math.min(1, shake + 0.45);
-  floaters.push({ x: stageX, y: stageY - 12, text: '-10', t: 0, c: '#ff8a8a' });
+  spawnWrongFlash(stageX, stageY);
+  spawnFloater(stageX, stageY - 12, '-10', '#ff8a8a');
   message = 'Not there — keep looking!';
   messageUntil = nowT + 1.6;
   playWrongBuzz();
@@ -125,7 +136,14 @@ function registerWrongClick(stageX, stageY) {
 
 function panelClick(panelIndex, sceneX, sceneY) {
   if (screen !== 'play') return;
-  const diff = currentDiffs().find(d => !foundIds.has(d.id) && Math.hypot(sceneX - d.x, sceneY - d.y) <= d.r + 7);
+  // The nearest unfound difference inside its radius wins, so close
+  // neighbours (the snowman's hat, nose and buttons) never steal a click.
+  let diff = null, bestDist = Infinity;
+  for (const d of currentDiffs()) {
+    if (foundIds.has(d.id)) continue;
+    const dist = Math.hypot(sceneX - d.x, sceneY - d.y);
+    if (dist <= d.r + 7 && dist < bestDist) { diff = d; bestDist = dist; }
+  }
   const stagePos = sceneToStage(panelIndex, sceneX, sceneY);
   if (diff) registerFind(diff, stagePos.x, stagePos.y);
   else registerWrongClick(stagePos.x, stagePos.y);
@@ -141,7 +159,10 @@ function completeLevel() {
   earned = Math.max(1, earned);
   stars[level] = Math.max(stars[level], earned);
   unlockedLevel = Math.max(unlockedLevel, Math.min(levelCount() - 1, level + 1));
+  lastAccuracy = levelAccuracy();
+  lastGrade = computeGrade(lastAccuracy, Math.max(0, timeLeft) / LEVELS[level].time);
   screen = (level === levelCount() - 1) ? 'win' : 'complete';
+  spawnConfetti();
   playWinArpeggio();
 }
 
@@ -223,16 +244,17 @@ function drawChecklist() {
   const rows = checklistRows();
   const rowTop = CHECK_Y + 42;
   const rowHeight = Math.min(18, (CHECK_H - 50) / rows.length);
+  const rowFont = rowHeight < 14 ? 9 : 10.5;
   rows.forEach((row, i) => {
     const y = rowTop + i * rowHeight + rowHeight / 2;
     if (row.found) {
       pathRoundRect(CHECK_X + 6, y - rowHeight / 2 + 1, CHECK_W - 12, rowHeight - 2, 5);
       g.fillStyle = row.recent ? '#b8f0c8' : '#dff5e3'; g.fill();
-      drawText('✓', CHECK_X + 16, y + 0.5, 11, '#1e8449');
-      drawText(row.short, CHECK_X + 26, y + 0.5, 10.5, '#1e5c38', 'left');
+      drawText('✓', CHECK_X + 16, y + 0.5, rowFont + 0.5, '#1e8449');
+      drawText(row.short, CHECK_X + 26, y + 0.5, rowFont, '#1e5c38', 'left');
     } else {
-      drawText('?', CHECK_X + 16, y + 0.5, 11, '#b0a08a');
-      drawText('· · ·', CHECK_X + 26, y + 0.5, 10.5, '#b0a08a', 'left');
+      drawText('?', CHECK_X + 16, y + 0.5, rowFont + 0.5, '#b0a08a');
+      drawText('· · ·', CHECK_X + 26, y + 0.5, rowFont, '#b0a08a', 'left');
     }
   });
 }
@@ -285,10 +307,31 @@ function drawLevelButtons(x, y, size, gap, dark) {
     pathRoundRect(bx, y, size, size, 9);
     g.fillStyle = i === level && !dark ? '#27ae60' : (i <= unlockedLevel ? (dark ? '#fff7e8' : '#d5e8d4') : (dark ? 'rgba(255,255,255,0.25)' : '#e5d5bd'));
     g.fill();
-    drawText(String(i + 1), bx + size / 2, y + size / 2 - 6, 14,
+    drawText(String(i + 1), bx + size / 2, y + size / 2 - 6, size < 36 ? 12 : 14,
       i === level && !dark ? '#fff' : (i <= unlockedLevel ? (dark ? '#5b2a6e' : '#5b4632') : '#b8a8cc'));
-    drawText('★'.repeat(stars[i]) || '·', bx + size / 2, y + size / 2 + 9, 9, '#f39c12');
+    drawText('★'.repeat(stars[i]) || '·', bx + size / 2, y + size / 2 + 9, size < 36 ? 7.5 : 9, '#f39c12');
     BUTTONS.push({ x: bx, y, w: size, h: size, label: 'LEVEL' + i, enabled: i <= unlockedLevel });
+  }
+}
+
+/* Title-screen level cards: number, scene name, difference count and
+   stars earned; locked levels are dimmed with a padlock. */
+function drawLevelCards(x, y, cardW, cardH, gap) {
+  for (let i = 0; i < levelCount(); i++) {
+    const bx = x + i * (cardW + gap);
+    const unlocked = i <= unlockedLevel;
+    pathRoundRect(bx, y, cardW, cardH, 10);
+    g.fillStyle = unlocked ? '#fff7e8' : 'rgba(255,255,255,0.22)';
+    g.fill();
+    g.strokeStyle = unlocked ? '#e8b04b' : 'rgba(255,255,255,0.35)';
+    g.lineWidth = 1.8; g.stroke();
+    drawText(String(i + 1), bx + cardW / 2, y + 16, 17, unlocked ? '#5b2a6e' : '#b8a8cc');
+    const words = LEVELS[i].name.split(' ');
+    drawText(words[0], bx + cardW / 2, y + 34, 9.5, unlocked ? '#7a3b2e' : '#a08bb8');
+    drawText(words.slice(1).join(' ') || '·', bx + cardW / 2, y + 46, 9.5, unlocked ? '#7a3b2e' : '#a08bb8');
+    drawText(unlocked ? '★'.repeat(stars[i]) || '☆☆☆' : '🔒', bx + cardW / 2, y + 62, 10, '#f39c12');
+    drawText(LEVELS[i].diffs.length + ' diffs', bx + cardW / 2, y + cardH - 8, 8, unlocked ? '#8a6a55' : '#a08bb8', 'center', 'normal');
+    BUTTONS.push({ x: bx, y, w: cardW, h: cardH, label: 'LEVEL' + i, enabled: unlocked });
   }
 }
 
@@ -308,7 +351,14 @@ function drawHUD() {
   const fraction = Math.max(0, timeLeft / LEVELS[level].time);
   pathRoundRect(528, 37, 116 * fraction, 10, 5); g.fillStyle = lowTime ? '#e74c3c' : '#f5b041'; g.fill();
   drawText('SCORE ' + score, 700, 23, 15, '#7a3b2e');
-  drawText(combo > 1 ? 'COMBO x' + combo : '', 700, 45, 11, '#c0392b');
+  // accuracy readout + combo streak pill (lights up at streak 3+)
+  drawText('ACCURACY ' + levelAccuracy() + '%', 700, 45, 10.5, '#5b4632');
+  if (combo >= 2) {
+    const streakHot = combo >= 3;
+    pathRoundRect(652, 50, 96, 15, 7);
+    g.fillStyle = streakHot ? '#e67e22' : '#f5e3c8'; g.fill();
+    drawText(streakHot ? '🔥 COMBO x' + combo : 'COMBO x' + combo, 700, 58, 10, streakHot ? '#ffffff' : '#a0522d');
+  }
   // bottom bar: message, controls, level select
   pathRoundRect(8, 346, 752, 126, 12); g.fillStyle = 'rgba(255,247,232,0.96)'; g.fill();
   drawText(nowT < messageUntil ? message : 'Click a difference on either picture', 384, 364, 13.5, '#7a3b2e');
@@ -316,8 +366,8 @@ function drawHUD() {
   drawButton(138, 380, 104, 38, '↻ RESTART', '#5dade2', '#10384f', true);
   drawButton(250, 380, 92, 38, '☰ MENU', '#af7ac5', '#33184a', true);
   drawButton(350, 380, 138, 38, magnifierOn ? '🔍 ZOOM: ON' : '🔍 ZOOM: OFF', magnifierOn ? '#27ae60' : '#e8dcc4', magnifierOn ? '#ffffff' : '#7a5a2a', screen === 'play');
-  drawLevelButtons(500, 380, 40, 8, false);
-  drawText('Keys: H hint · Z magnifier · R restart · 1–5 level · M mute · Enter confirm · Esc menu', 384, 448, 10.5, '#8a6a55', 'center', 'normal');
+  drawLevelButtons(496, 382, 32, 4, false);
+  drawText('Keys: H hint · Z magnifier · R restart · 1–7 level · M mute · Enter confirm · Esc menu', 384, 448, 10.5, '#8a6a55', 'center', 'normal');
   drawText(soundMuted ? '🔇' : '🔊', 738, 364, 13, '#8a6a55');
 }
 
@@ -328,69 +378,53 @@ function drawTitle() {
     const x = starRand() * STAGE_W, y = starRand() * STAGE_H;
     drawStar(x, y, 1.6 + starRand() * 2.2, 'rgba(255,255,255,' + (0.25 + starRand() * 0.5) + ')');
   }
-  drawText('DOUBLE TAKE', STAGE_W / 2, 78, 52, '#ffe9a8');
-  drawText('S P O T   T H E   D I F F E R E N C E', STAGE_W / 2, 116, 16, '#ffb3d9');
-  drawText('Five pictures. A handful of sneaky changes in each.', STAGE_W / 2, 144, 14, '#e8d8f8', 'center', 'normal');
-  drawText('Find them all before the clock runs out!', STAGE_W / 2, 164, 14, '#e8d8f8', 'center', 'normal');
-  // mini demo panels
-  g.save(); g.translate(224, 186); g.scale(0.42, 0.42); paintMorningMarket(new Set()); g.restore();
-  g.save(); g.translate(392, 186); g.scale(0.42, 0.42); paintMorningMarket(modificationSet(0)); g.restore();
+  drawText('DOUBLE TAKE', STAGE_W / 2, 66, 50, '#ffe9a8');
+  drawText('S P O T   T H E   D I F F E R E N C E', STAGE_W / 2, 102, 16, '#ffb3d9');
+  drawText('Seven pictures, 77 sneaky changes. Find them all before the clock runs out!', STAGE_W / 2, 128, 13.5, '#e8d8f8', 'center', 'normal');
+  // mini demo panels (Lantern Night Market)
+  g.save(); g.translate(238, 144); g.scale(0.38, 0.38); paintLanternNightMarket(new Set()); g.restore();
+  g.save(); g.translate(392, 144); g.scale(0.38, 0.38); paintLanternNightMarket(modificationSet(5)); g.restore();
   g.strokeStyle = '#ffe9a8'; g.lineWidth = 2.4;
-  g.strokeRect(224, 186, SCENE_W * 0.42, SCENE_H * 0.42);
-  g.strokeRect(392, 186, SCENE_W * 0.42, SCENE_H * 0.42);
+  g.strokeRect(238, 144, SCENE_W * 0.38, SCENE_H * 0.38);
+  g.strokeRect(392, 144, SCENE_W * 0.38, SCENE_H * 0.38);
   g.strokeStyle = '#27ae60'; g.lineWidth = 3;
-  g.beginPath(); g.arc(224 + 302 * 0.42, 186 + 246 * 0.42, 13, 0, Math.PI * 2); g.stroke();
-  g.beginPath(); g.arc(392 + 302 * 0.42, 186 + 246 * 0.42, 13, 0, Math.PI * 2); g.stroke();
-  drawButton(304, 336, 160, 44, '▶  PLAY', '#27ae60', '#ffffff', true);
-  drawText('Choose a level:', STAGE_W / 2, 400, 12, '#d8c8f0');
-  drawLevelButtons(243, 412, 50, 8, true);
-  drawText('Keys: H hint · Z magnifier · R restart · 1–5 level · M mute · Enter play · Esc menu', STAGE_W / 2, 472, 10.5, 'rgba(232,216,248,0.75)', 'center', 'normal');
+  g.beginPath(); g.arc(238 + 306 * 0.38, 144 + 200 * 0.38, 11, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(392 + 306 * 0.38, 144 + 200 * 0.38, 11, 0, Math.PI * 2); g.stroke();
+  drawButton(304, 276, 160, 42, '▶  PLAY', '#27ae60', '#ffffff', true);
+  drawText('Choose a level — earn stars and an S grade on every picture:', STAGE_W / 2, 338, 12, '#d8c8f0');
+  drawLevelCards(24, 350, 96, 82, 8);
+  drawText('Keys: H hint · Z magnifier · R restart · 1–7 level · M mute · Enter play · Esc menu', STAGE_W / 2, 458, 10.5, 'rgba(232,216,248,0.75)', 'center', 'normal');
 }
 
-function drawOverlayPanel(title, lines, bigStars) {
+const GRADE_COLOURS = { S: '#e67e22', A: '#27ae60', B: '#2e86c1', C: '#8a6a55' };
+
+function drawGradeBadge(grade, x, y) {
+  fillCircle(x, y, 27, GRADE_COLOURS[grade] || '#8a6a55');
+  g.strokeStyle = '#fff7e8'; g.lineWidth = 3;
+  g.beginPath(); g.arc(x, y, 27, 0, Math.PI * 2); g.stroke();
+  drawText(grade, x, y + 1, 30, '#ffffff');
+  drawText('GRADE', x, y + 40, 9, '#8a6a55');
+}
+
+function drawOverlayPanel(title, lines, bigStars, grade) {
   g.fillStyle = 'rgba(24,12,36,0.55)'; g.fillRect(0, 0, STAGE_W, STAGE_H);
   pathRoundRect(194, 96, 380, 288, 18); g.fillStyle = '#fff7e8'; g.fill();
   g.strokeStyle = '#e8b04b'; g.lineWidth = 3; g.stroke();
   drawText(title, STAGE_W / 2, 140, 30, '#7a3b2e');
   if (bigStars !== null) {
-    for (let i = 0; i < 3; i++) drawStar(STAGE_W / 2 - 52 + i * 52, 186, 22, i < bigStars ? '#f5b041' : '#ddd0b8');
+    const starX = grade ? STAGE_W / 2 - 66 : STAGE_W / 2 - 52;
+    for (let i = 0; i < 3; i++) drawStar(starX + i * 48, 186, 21, i < bigStars ? '#f5b041' : '#ddd0b8');
   }
+  if (grade) drawGradeBadge(grade, STAGE_W / 2 + 118, 186);
   lines.forEach((line, i) => drawText(line, STAGE_W / 2, 224 + i * 24, 15, '#5b4632', 'center', i === lines.length - 1 ? 'bold' : 'normal'));
-}
-
-function drawJuice() {
-  for (const ring of rings) {
-    const p = ring.t / 0.5;
-    g.strokeStyle = 'rgba(39,174,96,' + (1 - p) + ')'; g.lineWidth = 3;
-    g.beginPath(); g.arc(ring.x, ring.y, 10 + p * 30, 0, Math.PI * 2); g.stroke();
-  }
-  for (const particle of particles) {
-    g.globalAlpha = Math.max(0, 1 - particle.t / particle.life);
-    fillCircle(particle.x, particle.y, 3.2, particle.c);
-  }
-  g.globalAlpha = 1;
-  for (const floater of floaters) {
-    g.globalAlpha = Math.max(0, 1 - floater.t / 0.9);
-    drawText(floater.text, floater.x, floater.y - floater.t * 34, 16, floater.c);
-  }
-  g.globalAlpha = 1;
-  if (wrongFlash) {
-    const p = wrongFlash.t / 0.45;
-    g.globalAlpha = Math.max(0, 1 - p);
-    strokeLine(wrongFlash.x - 9, wrongFlash.y - 9, wrongFlash.x + 9, wrongFlash.y + 9, '#e74c3c', 4);
-    strokeLine(wrongFlash.x + 9, wrongFlash.y - 9, wrongFlash.x - 9, wrongFlash.y + 9, '#e74c3c', 4);
-    g.globalAlpha = 1;
-  }
 }
 
 function totalStars() { return stars.reduce((a, b) => a + b, 0); }
 
 function draw() {
   g.setTransform(2, 0, 0, 2, 0, 0);
-  if (shake > 0 && !REDUCED_MOTION) {
-    const s = shake * shake * 7;
-    g.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
-  }
+  const shakePos = shakeOffset();
+  g.translate(shakePos.x, shakePos.y);
   BUTTONS.length = 0;
   if (screen === 'title') { drawTitle(); return; }
   verticalGradient(0, 0, STAGE_W, STAGE_H, [[0, '#2a1c3d'], [1, '#3d2653']]);
@@ -399,25 +433,27 @@ function draw() {
   drawChecklist();
   drawMagnifier();
   drawHUD();
-  drawJuice();
+  drawEffects();
   if (screen === 'complete') {
     drawOverlayPanel('LEVEL COMPLETE!', [
       'Differences found: ' + currentDiffs().length + ' / ' + currentDiffs().length,
-      'Time bonus: +' + timeBonus,
+      'Accuracy: ' + lastAccuracy + '%   Time bonus: +' + timeBonus,
       'Wrong clicks: ' + wrongClicks + '   Hints used: ' + hintsUsed,
       'Level score: ' + levelScore,
-    ], stars[level]);
+    ], stars[level], lastGrade);
     drawButton(244, 322, 130, 42, 'NEXT ▶', '#27ae60', '#fff', true);
     drawButton(394, 322, 130, 42, '☰ MENU', '#af7ac5', '#33184a', true);
+    drawConfetti();
   } else if (screen === 'win') {
     drawOverlayPanel('YOU WIN! 🏆', [
       'All ' + totalDifferences() + ' differences found!',
-      'Total score: ' + score,
+      'Overall accuracy: ' + gameAccuracy() + '%   Total score: ' + score,
       'Stars: ' + totalStars() + ' / ' + (levelCount() * 3),
       'Thanks for playing Double Take!',
-    ], Math.min(3, Math.round(totalStars() / levelCount())));
+    ], Math.min(3, Math.round(totalStars() / levelCount())), lastGrade);
     drawButton(244, 322, 130, 42, '▶ PLAY AGAIN', '#27ae60', '#fff', true);
     drawButton(394, 322, 130, 42, '☰ MENU', '#af7ac5', '#33184a', true);
+    drawConfetti();
   } else if (screen === 'timeup') {
     drawOverlayPanel("TIME'S UP!", [
       'You found ' + foundIds.size + ' of ' + currentDiffs().length + ' differences.',
@@ -446,14 +482,7 @@ function frame(ms) {
     }
     if (timeLeft <= 0) { timeLeft = 0; screen = 'timeup'; playWrongBuzz(); }
   }
-  shake = Math.max(0, shake - dt * 1.8);
-  rings = rings.filter(r => (r.t += dt) < 0.5);
-  particles = particles.filter(p => {
-    p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt;
-    return p.t < p.life;
-  });
-  floaters = floaters.filter(f => (f.t += dt) < 0.9);
-  if (wrongFlash && (wrongFlash.t += dt) > 0.45) wrongFlash = null;
+  updateEffects(dt);
   draw();
   requestAnimationFrame(frame);
 }
@@ -525,7 +554,7 @@ window.addEventListener('keydown', ev => {
     else if (screen === 'complete') startLevel(Math.min(levelCount() - 1, level + 1));
     else if (screen === 'win') { score = 0; startLevel(0); }
     else if (screen === 'timeup') startLevel(level);
-  } else if (['1', '2', '3', '4', '5'].includes(key)) {
+  } else if (['1', '2', '3', '4', '5', '6', '7'].includes(key)) {
     const index = Number(key) - 1;
     if (index <= unlockedLevel) startLevel(index);
   }
@@ -546,36 +575,52 @@ function stageShot(name) {
   frozenForShot = true;
   setSoundMuted(true);
   if (name === 'cover') {
-    stars = [3, 3, 2, 2, 0]; unlockedLevel = 4; score = 2600;
-    startLevel(4); timeLeft = 168;
-    ['sail', 'sign', 'buoys', 'cat', 'gull'].forEach(id => foundIds.add(id));
-    lastFoundId = 'buoys'; lastFoundAt = nowT;
-    score = 3100; levelScore = 500;
-    message = 'Found: a buoy is missing!'; messageUntil = 1e9;
+    stars = [3, 3, 2, 3, 2, 0, 0]; unlockedLevel = 6; score = 4300;
+    startLevel(5); timeLeft = 187;
+    ['sign', 'lanternL', 'steam', 'teapot', 'cat', 'banner'].forEach(id => foundIds.add(id));
+    lastFoundId = 'banner'; lastFoundAt = nowT;
+    wrongClicks = 1; combo = 3;
+    score = 4950; levelScore = 650;
+    message = 'Found: the banner changed!'; messageUntil = 1e9;
   } else if (name === 'kitchen') {
-    stars = [3, 3, 2, 0, 0]; unlockedLevel = 4; score = 2400;
+    stars = [3, 3, 2, 0, 0, 0, 0]; unlockedLevel = 6; score = 2400;
     startLevel(3); timeLeft = 142;
     ['kettle', 'jars', 'cat', 'pans', 'mitt'].forEach(id => foundIds.add(id));
     lastFoundId = 'mitt'; lastFoundAt = nowT;
+    wrongClicks = 2; combo = 2;
     score = 2900;
     magnifierOn = true;
     const lensPos = sceneToStage(1, 96, 196);
     updateHover(lensPos.x, lensPos.y);
     message = 'Magnifier on — spot the kettle!'; messageUntil = 1e9;
   } else if (name === 'hint') {
-    stars = [3, 2, 0, 0, 0]; unlockedLevel = 4; score = 1500;
+    stars = [3, 2, 0, 0, 0, 0, 0]; unlockedLevel = 6; score = 1500;
     startLevel(2); timeLeft = 121;
     ['duck', 'kite', 'sign', 'frog'].forEach(id => foundIds.add(id));
-    score = 1900; hintsLeft = 2; hintsUsed = 1;
+    score = 1900; hintsLeft = 2; hintsUsed = 1; wrongClicks = 1;
     hintDiff = differenceById(2, 'bfly'); hintUntil = 1e9;
     message = 'Hint: look inside the pulsing ring!'; messageUntil = 1e9;
   } else if (name === 'win') {
-    stars = [3, 3, 3, 2, 3]; unlockedLevel = 4; score = 5200;
-    level = 4; timeLeft = 47;
-    foundIds = new Set(differencesOf(4).map(d => d.id));
+    stars = [3, 3, 3, 2, 3, 3, 3]; unlockedLevel = 6; score = 9100;
+    totalFinds = 77; totalWrong = 6;
+    level = 6; timeLeft = 88;
+    foundIds = new Set(differencesOf(6).map(d => d.id));
+    wrongClicks = 1; hintsUsed = 1;
+    lastAccuracy = 96;
+    lastGrade = computeGrade(lastAccuracy, 88 / LEVELS[6].time);
     screen = 'win';
+    spawnConfetti();
+    spawnConfetti();
   } else if (name === 'title') {
-    stars = [3, 2, 0, 0, 0]; unlockedLevel = 2; screen = 'title';
+    stars = [3, 2, 3, 0, 0, 0, 0]; unlockedLevel = 3; screen = 'title';
+  } else if (name === 'snowy') {
+    stars = [3, 3, 3, 2, 3, 3, 0]; unlockedLevel = 6; score = 7600;
+    startLevel(6); timeLeft = 214;
+    ['roof', 'sign', 'sled', 'smoke', 'lamp'].forEach(id => foundIds.add(id));
+    lastFoundId = 'lamp'; lastFoundAt = nowT;
+    wrongClicks = 1; combo = 3;
+    score = 8200; levelScore = 600;
+    message = 'Found: the lamp changed colour!'; messageUntil = 1e9;
   } else if (name === 'market') {
     startLevel(0); timeLeft = 84;
     ['sign', 'cat'].forEach(id => foundIds.add(id));
@@ -589,6 +634,9 @@ window.__std = {
     screen, level, found: foundIds.size, total: currentDiffs().length,
     score, timeLeft: Math.round(timeLeft), hintsLeft, wrong: wrongClicks,
     stars: [...stars], unlocked: unlockedLevel, magnifier: magnifierOn,
+    accuracy: levelAccuracy(), gameAccuracy: gameAccuracy(),
+    combo, grade: lastGrade, confetti: confetti.length,
+    levels: levelCount(), totalDiffs: totalDifferences(),
   }),
   startLevel: i => { unlockedLevel = levelCount() - 1; startLevel(i); },
   unlockAll: () => { unlockedLevel = levelCount() - 1; },
