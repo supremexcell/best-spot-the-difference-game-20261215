@@ -43,7 +43,11 @@ function listFiles(dir: string): string[] {
   return found;
 }
 
-function clearContents(dir: string): void {
+// Clear the output directory's CONTENTS, never the directory itself:
+// in the grader /output is a mount whose parent is read-only, so
+// removing the directory would fail with EACCES. The directory is
+// created first in case it does not exist yet.
+function clearOutputContents(dir: string): void {
   mkdirSync(dir, { recursive: true });
   for (const name of readdirSync(dir)) {
     rmSync(join(dir, name), { recursive: true, force: true });
@@ -72,7 +76,9 @@ function main(): void {
   if (!existsSync(join(gameSrc, 'index.html'))) throw new Error('game/index.html is missing');
   if (!existsSync(shotsSrc)) throw new Error('screenshots/ is missing');
 
-  clearContents(outDir);
+  // Start from an empty output directory (contents only — see
+  // clearOutputContents) so the two grader runs write the same bytes.
+  clearOutputContents(outDir);
   const gameFiles = copyTreeVerified(gameSrc, join(outDir, 'game'));
   const shotFiles = copyTreeVerified(shotsSrc, join(outDir, 'screenshots'));
 
