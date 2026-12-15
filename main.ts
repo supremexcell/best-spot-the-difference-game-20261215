@@ -90,6 +90,13 @@ function writeDossierFile(outDir: string): string | null {
   return createHash('sha256').update(dossier).digest('hex');
 }
 
+// Byte size of the dossier.json on disk in the output directory, so
+// main() logs the size of the file actually handed in rather than the
+// size of the string it was written from.
+function dossierSizeBytes(outDir: string): number {
+  return statSync(join(outDir, 'dossier.json')).size;
+}
+
 function main(): void {
   const gameSrc = join(repoRoot, 'game');
   const shotsSrc = join(repoRoot, 'screenshots');
@@ -106,7 +113,8 @@ function main(): void {
   // here is always the hash of the bytes actually on disk.
   const dossierSha = writeDossierFile(outDir);
   if (dossierSha === null) return;
-  const dossierBytes = statSync(join(outDir, 'dossier.json')).size;
+  // Report the on-disk size via the helper above (see dossierSizeBytes).
+  const dossierBytes = dossierSizeBytes(outDir);
   console.log(`handed in ${gameFiles} game file(s), ${shotFiles} screenshot(s), dossier.json ${dossierBytes} bytes sha256 ${dossierSha.slice(0, 16)}`);
 }
 
