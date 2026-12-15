@@ -212,6 +212,122 @@ function drawFlowerPot(x, y, potColour, flowerColour) {
   fillCircle(x + 7, y - 6, 3.2, flowerColour);
 }
 
+/* ---------- richness helpers: texture + foreground depth ---------- */
+
+function drawBrickPattern(x, y, w, h, colour) {
+  g.strokeStyle = colour; g.lineWidth = 1.2;
+  for (let row = 0; row * 11 < h; row++) {
+    const yy = y + row * 11;
+    g.beginPath(); g.moveTo(x, yy); g.lineTo(x + w, yy); g.stroke();
+    for (let col = 0; col * 22 < w; col++) {
+      const xx = x + col * 22 + (row % 2 ? 11 : 0);
+      if (xx < x + w) { g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy + 11); g.stroke(); }
+    }
+  }
+}
+
+function drawTilePattern(x, y, w, h, colour) {
+  g.strokeStyle = colour; g.lineWidth = 1.1;
+  for (let xx = x; xx <= x + w; xx += 16) { g.beginPath(); g.moveTo(xx, y); g.lineTo(xx, y + h); g.stroke(); }
+  for (let yy = y; yy <= y + h; yy += 16) { g.beginPath(); g.moveTo(x, yy); g.lineTo(x + w, yy); g.stroke(); }
+}
+
+function drawRoofTiles(x, y, w, colour) {
+  g.strokeStyle = colour; g.lineWidth = 1.3;
+  for (let i = 0; i < 4; i++) {
+    g.beginPath(); g.moveTo(x, y + i * 5); g.lineTo(x + w, y + i * 5); g.stroke();
+  }
+  for (let xx = x + 6; xx < x + w; xx += 12) {
+    g.beginPath(); g.moveTo(xx, y); g.lineTo(xx, y + 16); g.stroke();
+  }
+}
+
+function drawFoliageCluster(x, y, scale, dark, light) {
+  fillCircle(x, y, 9 * scale, dark);
+  fillCircle(x - 8 * scale, y + 3 * scale, 7 * scale, light);
+  fillCircle(x + 8 * scale, y + 3 * scale, 7 * scale, dark);
+  fillCircle(x - 3 * scale, y - 5 * scale, 6 * scale, light);
+  fillCircle(x + 4 * scale, y - 4 * scale, 5 * scale, light);
+}
+
+function drawWaterSparkle(seed, yTop, yBottom, count) {
+  const rand = mulberry32(seed);
+  for (let i = 0; i < count; i++) {
+    const x = rand() * (SCENE_W - 24) + 6, y = yTop + rand() * (yBottom - yTop);
+    strokeLine(x, y, x + 7 + rand() * 8, y, 'rgba(255,255,255,0.5)', 1.5);
+    fillCircle(x + 3, y - 1.4, 1.1, 'rgba(255,255,255,0.65)');
+  }
+}
+
+function drawForegroundGrass(seed, yBase) {
+  const rand = mulberry32(seed);
+  for (let i = 0; i < 46; i++) {
+    const x = rand() * SCENE_W, y = yBase + rand() * (SCENE_H - yBase - 4);
+    strokeLine(x, y, x - 3, y - 10 - rand() * 7, '#3e8c3a', 2);
+    strokeLine(x + 3, y, x + 6, y - 8 - rand() * 6, '#4da34a', 2);
+  }
+}
+
+function drawForegroundSilhouetteHeads(colour) {
+  fillCircle(26, 330, 20, colour);
+  fillCircle(346, 332, 22, colour);
+  fillEllipse(120, 334, 26, 12, colour);
+  fillEllipse(252, 336, 24, 11, colour);
+}
+
+function drawLantern(x, y, r, colour, glow) {
+  if (glow) fillCircle(x, y, r * 1.9, glow);
+  fillEllipse(x, y, r * 0.82, r, colour);
+  g.strokeStyle = 'rgba(90,40,20,0.45)'; g.lineWidth = 1.2;
+  g.beginPath(); g.ellipse(x, y, r * 0.5, r, 0, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.ellipse(x, y, r * 0.82, r * 0.55, 0, 0, Math.PI * 2); g.stroke();
+  fillRectC(x - r * 0.4, y - r - 2.4, r * 0.8, 3, '#7a3b2e');
+  fillRectC(x - r * 0.4, y + r - 0.4, r * 0.8, 3, '#7a3b2e');
+  strokeLine(x, y + r + 2, x, y + r + 9, '#e74c3c', 1.8);
+  fillCircle(x, y + r + 11, 2, '#f5b041');
+}
+
+function drawLanternString(x1, y1, x2, y2, count, colours) {
+  g.strokeStyle = 'rgba(20,16,40,0.8)'; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(x1, y1);
+  g.quadraticCurveTo((x1 + x2) / 2, Math.max(y1, y2) + 18, x2, y2); g.stroke();
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const px = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * (x1 + x2) / 2 + t * t * x2;
+    const py = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * (Math.max(y1, y2) + 18) + t * t * y2;
+    strokeLine(px, py, px, py + 5, 'rgba(20,16,40,0.8)', 1.2);
+    drawLantern(px, py + 13, 6.4, colours[i % colours.length], 'rgba(255,190,90,0.16)');
+  }
+}
+
+function drawSnowPine(x, y, scale, withBaubles) {
+  fillRectC(x - 3 * scale, y - 12 * scale, 6 * scale, 12 * scale, '#6b4226');
+  fillTriangle(x - 20 * scale, y - 8 * scale, x + 20 * scale, y - 8 * scale, x, y - 38 * scale, '#2e7d4f');
+  fillTriangle(x - 16 * scale, y - 28 * scale, x + 16 * scale, y - 28 * scale, x, y - 54 * scale, '#35945e');
+  fillTriangle(x - 11 * scale, y - 46 * scale, x + 11 * scale, y - 46 * scale, x, y - 68 * scale, '#3fa869');
+  fillEllipse(x - 8 * scale, y - 20 * scale, 8 * scale, 3 * scale, 'rgba(255,255,255,0.75)');
+  fillEllipse(x + 6 * scale, y - 38 * scale, 7 * scale, 2.6 * scale, 'rgba(255,255,255,0.7)');
+  fillEllipse(x, y - 60 * scale, 5 * scale, 2.2 * scale, 'rgba(255,255,255,0.8)');
+  if (withBaubles) {
+    fillCircle(x - 9 * scale, y - 26 * scale, 2.6 * scale, '#e74c3c');
+    fillCircle(x + 8 * scale, y - 32 * scale, 2.6 * scale, '#ffd166');
+    fillCircle(x - 4 * scale, y - 44 * scale, 2.4 * scale, '#5dade2');
+    fillCircle(x + 5 * scale, y - 50 * scale, 2.2 * scale, '#ff8fab');
+  }
+}
+
+function drawSnowHouse(x, y, w, wall, roof) {
+  fillRectC(x, y, w, 44, wall);
+  fillTriangle(x - 6, y + 2, x + w + 6, y + 2, x + w / 2, y - 26, roof);
+  fillEllipse(x + w / 2, y - 22, w * 0.3, 4, 'rgba(255,255,255,0.85)');
+  fillRectC(x + w / 2 - 8, y + 20, 16, 24, '#7a4a2b');
+  fillCircle(x + w / 2 + 4, y + 32, 1.8, '#ffd166');
+  fillRectC(x + 8, y + 12, 13, 13, '#ffe9a8');
+  fillRectC(x + w - 21, y + 12, 13, 13, '#ffe9a8');
+  strokeLine(x + 14, y + 12, x + 14, y + 25, '#a0522d', 1.6);
+  strokeLine(x + w - 14, y + 12, x + w - 14, y + 25, '#a0522d', 1.6);
+}
+
 /* ================= SCENE 1: Morning Market ================= */
 
 function paintMorningMarket(mods) {
@@ -230,6 +346,13 @@ function paintMorningMarket(mods) {
   fillRectC(306, 98, 16, 20, '#ffe9b0'); fillRectC(336, 98, 16, 20, '#ffe9b0');
   fillRectC(160, 110, 18, 18, '#fff3c4'); fillRectC(196, 110, 18, 18, '#fff3c4');
   fillRectC(226, 110, 14, 18, '#ffe9b0');
+  drawRoofTiles(6, 84, 76, 'rgba(90,40,20,0.35)');
+  drawRoofTiles(292, 78, 76, 'rgba(90,40,20,0.35)');
+  drawRoofTiles(126, 92, 118, 'rgba(90,40,20,0.3)');
+  drawBrickPattern(2, 118, 82, 26, 'rgba(120,60,35,0.28)');
+  drawBrickPattern(288, 112, 82, 32, 'rgba(120,60,35,0.28)');
+  fillCircle(34, 112, 3, '#7fb069'); fillCircle(58, 112, 3, '#ff8fab'); fillCircle(318, 106, 3, '#7fb069');
+  fillCircle(168, 118, 3, '#ff8fab'); fillCircle(204, 118, 3, '#7fb069');
   drawBunting(8, 120, 150, 104, ['#e74c3c', '#f5b041', '#2ecc71', '#5dade2', '#af7ac5']);
   drawBunting(230, 104, 366, 122, ['#f5b041', '#e74c3c', '#5dade2', '#2ecc71', '#af7ac5']);
   // ground
@@ -296,12 +419,33 @@ function paintMorningMarket(mods) {
   drawFlowerPot(356, 302, '#2e86c1', '#ffd166');
   fillEllipse(180, 308, 20, 4, 'rgba(140,190,230,0.4)');
   fillEllipse(300, 312, 16, 3.4, 'rgba(140,190,230,0.35)');
+  // v3 richness: cobble rows, chili strings, stacked crates, puddle sparkle
+  for (let i = 0; i < 5; i++) strokeLine(0, 252 + i * 14, SCENE_W, 252 + i * 14, 'rgba(120,75,35,0.22)', 1.6);
+  const cobbleRand = mulberry32(31);
+  for (let i = 0; i < 30; i++) fillEllipse(cobbleRand() * SCENE_W, 250 + cobbleRand() * 62, 6, 2.4, 'rgba(255,240,210,0.28)');
+  [30, 122, 352].forEach(x => {
+    strokeLine(x, 168, x, 196, '#6b4a2a', 1.4);
+    for (let i = 0; i < 5; i++) fillEllipse(x + (i % 2 ? 2.6 : -2.6), 174 + i * 5, 2.4, 3.6, '#d63c2e');
+  });
+  drawCrate(338, 272, 30, 22, '#9c6a3a'); drawCrate(344, 252, 24, 20, '#b07a45');
+  drawFruitPile(356, 254, 10, '#a3d977', 5, 41);
+  fillEllipse(64, 314, 22, 4, 'rgba(160,205,240,0.5)');
+  fillCircle(56, 312, 1.6, 'rgba(255,255,255,0.8)'); fillCircle(72, 314, 1.4, 'rgba(255,255,255,0.8)');
+  fillEllipse(214, 314, 18, 3.4, 'rgba(160,205,240,0.4)');
+  drawFoliageCluster(8, 236, 1.1, '#3e8c4f', '#57bd68');
+  drawFoliageCluster(366, 240, 1, '#3e8c4f', '#57bd68');
+  fillCircle(8, 230, 2.6, '#ff8fab'); fillCircle(366, 234, 2.6, '#ffd166');
+  drawFlowerPot(66, 306, '#8e44ad', '#ffd166');
+  fillEllipse(150, 300, 9, 6, '#c9a86f'); fillEllipse(316, 304, 10, 6, '#bfa06a');
 }
 
 /* ================= SCENE 2: The Workshop ================= */
 
 function paintWorkshop(mods) {
   verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#e8d5b5'], [0.6, '#dcc39a'], [1, '#c9a86f']]);
+  drawBrickPattern(0, 0, SCENE_W, 250, 'rgba(150,110,70,0.16)');
+  const dustRand = mulberry32(64);
+  for (let i = 0; i < 24; i++) fillCircle(dustRand() * SCENE_W, 210 + dustRand() * 96, 1.4, 'rgba(255,246,220,0.5)');
   fillRectC(0, 250, SCENE_W, 70, '#8a6a45');
   for (let i = 0; i < 8; i++) strokeLine(0, 258 + i * 8, SCENE_W, 258 + i * 8, 'rgba(90,60,30,0.35)', 2);
   // window
@@ -394,6 +538,24 @@ function paintWorkshop(mods) {
   fillTriangle(66, 278, 72, 300, 86, 300, '#2e86c1');
   fillRectC(64, 274, 30, 5, '#2e86c1');
   drawText('AWAS LICIN', 70, 120, 9, '#a0522d');
+  // v3 richness: bulb string, tool shadows, jars, floor detail
+  g.strokeStyle = 'rgba(90,60,30,0.6)'; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(0, 8); g.quadraticCurveTo(186, 26, 372, 6); g.stroke();
+  for (let i = 0; i < 9; i++) {
+    const bx = 24 + i * 40, by = 12 + Math.sin(i / 8 * Math.PI) * 9;
+    strokeLine(bx, by, bx, by + 5, 'rgba(90,60,30,0.6)', 1.2);
+    fillCircle(bx, by + 8, 3.4, '#ffe9a8'); fillCircle(bx, by + 8, 6, 'rgba(255,233,168,0.3)');
+  }
+  fillEllipse(128, 256, 34, 5, 'rgba(60,35,15,0.25)');
+  fillEllipse(210, 282, 26, 4.4, 'rgba(60,35,15,0.22)');
+  fillEllipse(330, 288, 26, 4.4, 'rgba(60,35,15,0.22)');
+  pathRoundRect(268, 186, 13, 16, 3); g.fillStyle = '#f7dc6f'; g.fill(); fillRectC(268, 184, 13, 4, '#a0522d');
+  fillCircle(150, 196, 5, '#e67e22'); fillCircle(150, 196, 2.4, '#fdf0d8');
+  strokeLine(28, 240, 58, 240, '#7f8c8d', 3); fillCircle(62, 240, 3.6, '#95a5a6');
+  for (let i = 0; i < 7; i++) strokeLine(180 + i * 22, 292, 180 + i * 22, 304, 'rgba(120,70,110,0.45)', 1.6);
+  fillRectC(296, 292, 40, 14, '#8a5a33'); fillRectC(302, 284, 12, 10, '#c0392b'); fillRectC(318, 286, 12, 8, '#2e86c1');
+  fillCircle(52, 306, 5, '#95a5a6'); fillCircle(66, 310, 4, '#7f8c8d'); fillCircle(238, 306, 4.4, '#95a5a6');
+  drawText('JAM 8-5', 70, 84, 8, '#7a6a55');
 }
 
 /* ================= SCENE 3: Park & Pond ================= */
@@ -548,12 +710,30 @@ function paintParkPond(mods) {
   fillRectC(300, 286, 32, 14, '#b07a45');
   fillCircle(110, 300, 4, '#ff8fab'); fillCircle(126, 306, 4, '#ffd166'); fillCircle(280, 306, 4, '#fff');
   fillCircle(40, 306, 3.6, '#ffd166'); fillCircle(56, 312, 3.6, '#ff8fab'); fillCircle(340, 312, 3.6, '#ffffff');
+  // v3 richness: fence, tree shadows, water sparkle, foreground grass
+  for (let i = 0; i < 12; i++) fillRectC(6 + i * 31, 160, 4, 16, 'rgba(122,74,43,0.55)');
+  strokeLine(0, 166, SCENE_W, 166, 'rgba(122,74,43,0.5)', 3);
+  fillEllipse(36, 174, 30, 6, 'rgba(40,90,40,0.25)');
+  fillEllipse(330, 172, 34, 6, 'rgba(40,90,40,0.25)');
+  fillEllipse(120, 164, 22, 5, 'rgba(40,90,40,0.22)');
+  fillEllipse(250, 166, 20, 5, 'rgba(40,90,40,0.22)');
+  drawWaterSparkle(88, 236, 300, 22);
+  drawFoliageCluster(14, 200, 1.2, '#3e9c4f', '#57bd68');
+  drawFoliageCluster(360, 196, 1.15, '#3e9c4f', '#57bd68');
+  fillCircle(12, 192, 3, '#ff8fab'); fillCircle(20, 198, 2.6, '#ffd166');
+  fillCircle(358, 188, 3, '#ffffff'); fillCircle(366, 194, 2.6, '#ff8fab');
+  drawForegroundGrass(47, 292);
+  fillEllipse(190, 274, 44, 6, 'rgba(255,255,255,0.28)');
+  fillEllipse(120, 246, 18, 3.4, 'rgba(90,140,160,0.3)');
+  fillEllipse(238, 250, 16, 3, 'rgba(90,140,160,0.3)');
+  drawBird(230, 78, 0.7, '#4a6a7a'); drawBird(258, 92, 0.6, '#4a6a7a');
 }
 
 /* ================= SCENE 4: Cozy Kitchen ================= */
 
 function paintCozyKitchen(mods) {
   verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#fdf0d8'], [0.55, '#f7e3bc'], [1, '#eecfa0']]);
+  drawTilePattern(0, 130, SCENE_W, 132, 'rgba(190,150,100,0.18)');
   fillRectC(0, 262, SCENE_W, 58, '#c98d5a');
   for (let i = 0; i < 6; i++) strokeLine(0, 270 + i * 9, SCENE_W, 270 + i * 9, 'rgba(120,75,35,0.3)', 2);
   // rug (difference pattern)
@@ -653,6 +833,25 @@ function paintCozyKitchen(mods) {
   fillRectC(30, 228, 18, 6, '#e8b04b');
   fillRectC(196, 238, 40, 24, '#b07a45'); drawFruitPile(216, 240, 12, '#a3d977', 5, 33);
   drawText('DAPUR', 60, 34, 11, '#a0522d');
+  // v3 richness: hanging herbs, utensils, counter props, rug fringe
+  [262, 276].forEach(x => {
+    strokeLine(x, 122, x, 134, '#6b4a2a', 1.4);
+    fillEllipse(x, 140, 6, 8, '#3e9c4f'); fillEllipse(x - 4, 136, 4, 6, '#57bd68'); fillEllipse(x + 4, 136, 4, 6, '#2e8c44');
+  });
+  strokeLine(116, 130, 116, 142, '#555', 2); fillEllipse(116, 148, 5, 7, '#bdc3c7');
+  strokeLine(128, 130, 128, 144, '#555', 2); fillRectC(125, 144, 6, 9, '#e67e22');
+  pathRoundRect(296, 82, 20, 13, 3); g.fillStyle = '#f7dc6f'; g.fill(); drawText('GULA', 306, 89, 6, '#a0522d');
+  fillCircle(158, 262, 7, '#fff'); fillCircle(158, 262, 3.4, '#e74c3c');
+  fillRectC(30, 268, 26, 16, '#d5b98a'); fillCircle(36, 266, 4, '#e74c3c'); fillCircle(46, 265, 4, '#f39c12');
+  for (let i = 0; i < 8; i++) strokeLine(180 + i * 13, 312, 180 + i * 13, 318, 'rgba(160,82,45,0.5)', 1.6);
+  fillEllipse(96, 266, 30, 4.4, 'rgba(120,75,35,0.2)');
+  fillEllipse(313, 266, 34, 4.4, 'rgba(120,75,35,0.18)');
+  drawFlowerPot(352, 300, '#e67e22', '#ff8fab');
+  fillCircle(86, 172, 2.6, 'rgba(255,255,255,0.7)'); fillCircle(104, 170, 2.2, 'rgba(255,255,255,0.6)');
+  pathRoundRect(16, 96, 18, 26, 3); g.fillStyle = '#fdf6e3'; g.fill();
+  g.strokeStyle = '#a0522d'; g.lineWidth = 1.6; g.stroke();
+  drawText('RESEP', 25, 104, 5.5, '#a0522d');
+  strokeLine(20, 110, 30, 110, 'rgba(122,90,60,0.6)', 1.2); strokeLine(20, 115, 28, 115, 'rgba(122,90,60,0.6)', 1.2);
 }
 
 /* ================= SCENE 5: Harbor at Dusk ================= */
@@ -798,9 +997,281 @@ function paintHarborDusk(mods) {
   drawAnchor(344, 290, mods.has('anchor') ? 1.35 : 1);
   fillEllipse(252, 306, 16, 3.6, 'rgba(30,20,10,0.25)');
   fillCircle(258, 302, 3, '#95a5a6'); fillCircle(266, 304, 2.6, '#7f8c8d');
+  // v3 richness: rope coils, extra crates, water sparkle, reflections
+  g.strokeStyle = '#c9a86f'; g.lineWidth = 2.4;
+  g.beginPath(); g.arc(168, 300, 9, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(168, 300, 5, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(316, 304, 8, 0, Math.PI * 2); g.stroke();
+  drawCrate(36, 284, 30, 22, '#9c6a3a');
+  fillEllipse(51, 284, 10, 4, '#e8d8b8');
+  drawWaterSparkle(202, 156, 232, 26);
+  fillEllipse(332, 196, 10, 2.6, 'rgba(255,233,168,0.35)');
+  fillEllipse(332, 212, 8, 2.2, 'rgba(255,233,168,0.28)');
+  fillEllipse(152, 232, 22, 2.6, 'rgba(255,255,255,0.2)');
+  fillEllipse(262, 238, 16, 2.2, 'rgba(255,255,255,0.18)');
+  drawStandingGull(88, 292, 0.9);
+  fillCircle(120, 306, 2.6, '#d5dde4'); fillCircle(132, 309, 2.2, '#aab7b8'); fillCircle(222, 310, 2.4, '#d5dde4');
+  const starRand2 = mulberry32(300);
+  for (let i = 0; i < 16; i++) fillCircle(starRand2() * SCENE_W, starRand2() * 50, 1.1, 'rgba(255,255,255,0.7)');
+  fillEllipse(196, 292, 18, 3.4, 'rgba(30,20,10,0.25)');
 }
 
-const SCENE_PAINTERS = [paintMorningMarket, paintWorkshop, paintParkPond, paintCozyKitchen, paintHarborDusk];
+/* ================= SCENE 6: Lantern Night Market ================= */
+
+function drawNightStall(x, y, w, awningA, awningB, counterColour) {
+  drawAwning(x, y, w, awningA, awningB);
+  fillRectC(x + 3, y + 14, w - 6, 8, '#6b4226');
+  fillRectC(x + 6, y + 22, 7, 52, '#54331d');
+  fillRectC(x + w - 13, y + 22, 7, 52, '#54331d');
+  fillRectC(x + 2, y + 46, w - 4, 10, counterColour);
+  fillEllipse(x + w / 2, y + 78, w * 0.42, 5, 'rgba(10,6,24,0.35)');
+}
+
+function drawSteamCurls(x, y, scale) {
+  g.strokeStyle = 'rgba(240,244,255,0.75)'; g.lineWidth = 2.2 * scale; g.lineCap = 'round';
+  [-8, 0, 8].forEach(dx => {
+    g.beginPath();
+    g.moveTo(x + dx * scale, y);
+    g.quadraticCurveTo(x + (dx - 5) * scale, y - 9 * scale, x + dx * scale, y - 17 * scale);
+    g.quadraticCurveTo(x + (dx + 5) * scale, y - 24 * scale, x + dx * scale, y - 31 * scale);
+    g.stroke();
+  });
+}
+
+function paintLanternNightMarket(mods) {
+  // night sky with stars and rooftop silhouettes
+  verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#191238'], [0.4, '#2a1c52'], [0.68, '#4a2a5e'], [1, '#6e3a52']]);
+  const starRand = mulberry32(6606);
+  for (let i = 0; i < 70; i++) fillCircle(starRand() * SCENE_W, starRand() * 110, 0.9 + starRand() * 1.1, 'rgba(255,255,255,' + (0.35 + starRand() * 0.55) + ')');
+  if (mods.has('moon')) {
+    fillCircle(326, 36, 12, '#f7ead0');
+    fillCircle(319, 32, 10, '#21184a');
+    fillCircle(326, 36, 20, 'rgba(247,234,208,0.14)');
+  }
+  fillRectC(0, 74, 64, 52, '#241a44'); fillTriangle(-4, 76, 32, 56, 68, 76, '#1a1236');
+  fillRectC(308, 70, 64, 56, '#241a44'); fillTriangle(304, 72, 340, 52, 376, 72, '#1a1236');
+  fillRectC(120, 84, 132, 42, '#2b1f4e'); fillTriangle(116, 86, 186, 66, 256, 86, '#1f163e');
+  fillRectC(14, 88, 10, 13, '#ffd98a'); fillRectC(34, 88, 10, 13, '#ffbe6e');
+  fillRectC(322, 84, 10, 13, '#ffd98a'); fillRectC(342, 84, 10, 13, '#ffbe6e');
+  fillRectC(150, 96, 12, 12, '#ffd98a'); fillRectC(208, 96, 12, 12, '#ffbe6e');
+  // main sign (difference: the words change)
+  fillRectC(183, 70, 6, 18, '#3a2a1a');
+  drawSignBoard(186, 58, 132, 24, mods.has('sign') ? 'FESTIVAL' : 'PASAR MALAM', '#3a2358', '#ffd98a', 14);
+  // lantern strings + hero lanterns (differences)
+  drawLanternString(6, 96, 180, 82, 6, ['#ff6b6b', '#ffd166', '#ff9f68', '#7fe8dc']);
+  drawLanternString(196, 82, 366, 98, 6, ['#ffd166', '#ff6b6b', '#c39bd3', '#ff9f68']);
+  drawLantern(64, 86, 11, mods.has('lanternL') ? '#5dade2' : '#e74c3c', mods.has('lanternL') ? 'rgba(93,173,226,0.22)' : 'rgba(231,76,60,0.22)');
+  if (!mods.has('lanternR')) drawLantern(306, 88, 11, '#f39c12', 'rgba(243,156,18,0.22)');
+  if (!mods.has('lanternMid')) drawLantern(186, 96, 8, '#ff8fab', 'rgba(255,143,171,0.2)');
+  drawLantern(120, 74, 7, '#7fe8dc', 'rgba(127,232,220,0.16)');
+  drawLantern(254, 76, 7, '#ffd166', 'rgba(255,209,102,0.16)');
+  // banner over the centre stall (difference: words + colour)
+  fillRectC(152, 116, 68, 3, '#3a2a1a');
+  if (mods.has('banner')) {
+    fillRectC(154, 119, 64, 18, '#5dade2');
+    drawText('CAHAYA', 186, 128, 10, '#10384f');
+  } else {
+    fillRectC(154, 119, 64, 18, '#e74c3c');
+    drawText('LENTERA', 186, 128, 10, '#ffe9a8');
+  }
+  // ground: warm cobbles lit by the stalls
+  verticalGradient(0, 226, SCENE_W, 94, [[0, '#5e3a4a'], [1, '#3c2438']]);
+  const cobbleRand = mulberry32(6607);
+  for (let i = 0; i < 40; i++) fillEllipse(cobbleRand() * SCENE_W, 232 + cobbleRand() * 80, 7, 2.6, 'rgba(255,200,140,0.14)');
+  for (let i = 0; i < 4; i++) strokeLine(0, 244 + i * 18, SCENE_W, 244 + i * 18, 'rgba(20,10,26,0.3)', 1.6);
+  fillEllipse(186, 252, 150, 12, 'rgba(255,180,90,0.1)');
+  // left noodle stall (difference: awning colour) + steam (difference)
+  drawNightStall(16, 130, 116, mods.has('awning') ? '#16a085' : '#c0392b', mods.has('awning') ? '#d5f5e3' : '#fdebd0', '#8a5a33');
+  fillCircle(54, 202, 13, '#95a5a6'); fillEllipse(54, 196, 13, 4, '#d5dde4');
+  if (!mods.has('steam')) drawSteamCurls(54, 192, 1);
+  fillCircle(88, 204, 8, '#e67e22'); fillCircle(88, 201, 5, '#f7dc6f');
+  fillRectC(100, 196, 16, 12, '#f5b041'); drawText('MIE', 108, 202, 7, '#7a3b2e');
+  drawSignBoard(100, 218, 30, 18, mods.has('price') ? '15K' : '10K', '#fff3d6', '#c0392b', 11);
+  drawCrate(24, 224, 32, 22, '#7a4a2b'); drawFruitPile(40, 226, 12, '#e67e22', 6, 61);
+  drawPerson(140, 232, 0.95, '#7a3b5e', '#2c2440', '#e8b08a', '#ffd166');
+  // centre lantern stall + dumplings (difference: two gone)
+  drawNightStall(142, 138, 88, '#7a3b8e', '#e8d8f8', '#8a5a33');
+  drawLantern(158, 168, 6, '#ff6b6b', 'rgba(255,107,107,0.18)');
+  drawLantern(214, 168, 6, '#ffd166', 'rgba(255,209,102,0.18)');
+  fillEllipse(186, 204, 20, 6, '#d5dde4');
+  const dumplingCount = mods.has('dumplings') ? 3 : 5;
+  for (let i = 0; i < dumplingCount; i++) {
+    fillEllipse(172 + i * 7, 198 - (i % 2) * 3, 4.4, 3.2, '#fdf0d8');
+  }
+  drawFruitPile(160, 212, 12, '#ff8fab', 5, 62);
+  drawCrate(196, 216, 30, 22, '#7a4a2b');
+  // right tea stall + teapot (difference colour)
+  drawNightStall(252, 130, 108, '#2e5a7a', '#d6eaf8', '#8a5a33');
+  const teapotColour = mods.has('teapot') ? '#9b59b6' : '#e74c3c';
+  fillEllipse(306, 202, 12, 8.4, teapotColour);
+  fillTriangle(295, 200, 289, 194, 297, 193, teapotColour);
+  g.strokeStyle = teapotColour; g.lineWidth = 2.6;
+  g.beginPath(); g.arc(306, 196, 7, Math.PI, 0); g.stroke();
+  fillCircle(306, 193, 2.6, '#333');
+  fillCircle(282, 206, 5, '#f7ead0'); fillCircle(330, 206, 5, '#f7ead0');
+  fillRectC(268, 192, 18, 12, '#27ae60'); drawText('TEH', 277, 198, 7, '#fff');
+  drawCrate(262, 224, 30, 22, '#7a4a2b'); drawFruitPile(277, 226, 11, '#a3d977', 5, 63);
+  drawPerson(238, 244, 1, '#2e86c1', '#34495e', '#f0c297', mods.has('hat') ? '#e74c3c' : '#f5b041');
+  // floor lantern (difference: it grows)
+  const floorLampScale = mods.has('floorLamp') ? 1.45 : 1;
+  fillRectC(139, 268, 3, 14, '#3a2a1a');
+  drawLantern(140, 262, 7 * floorLampScale, '#ffd166', 'rgba(255,209,102,0.24)');
+  drawLantern(22, 256, 6, '#ff6b6b', 'rgba(255,107,107,0.18)');
+  drawLantern(356, 250, 6, '#7fe8dc', 'rgba(127,232,220,0.16)');
+  // tables, stools, people, animals (dog + cat differences)
+  fillEllipse(96, 268, 20, 6, '#8a5a33'); fillRectC(93, 268, 5, 16, '#6b4226');
+  fillCircle(90, 262, 4.4, '#f7ead0'); fillCircle(102, 262, 4.4, '#f7ead0');
+  fillRectC(70, 272, 12, 10, '#6b4226'); fillRectC(112, 272, 12, 10, '#6b4226');
+  drawPerson(186, 282, 0.9, '#c0392b', '#2c2440', '#e8b08a', null);
+  fillEllipse(282, 284, 18, 5.4, '#8a5a33'); fillRectC(280, 284, 5, 14, '#6b4226');
+  if (mods.has('dog')) drawDog(44, 268, 1, '#d8c9a3');
+  if (!mods.has('cat')) drawCat(330, 262, 1, '#3c4450', '#22262e');
+  drawFlowerPot(118, 292, '#7a3b8e', '#ffd166');
+  drawFlowerPot(318, 296, '#2e5a7a', '#ff8fab');
+  fillEllipse(214, 302, 16, 4, 'rgba(255,190,90,0.16)');
+  fillEllipse(60, 306, 14, 3.4, 'rgba(255,190,90,0.13)');
+  drawBunting(16, 122, 140, 112, ['#ff6b6b', '#ffd166', '#7fe8dc', '#ff8fab']);
+  drawBunting(232, 112, 360, 124, ['#ffd166', '#ff8fab', '#ff6b6b', '#7fe8dc']);
+  drawForegroundSilhouetteHeads('rgba(12,8,26,0.55)');
+}
+
+/* ================= SCENE 7: Snowy Village ================= */
+
+function drawSnowman(x, y, mods) {
+  groundShadow(x, y + 30, 26);
+  fillCircle(x, y + 16, 17, '#ffffff');
+  fillCircle(x, y - 6, 12, '#ffffff');
+  fillCircle(x, y - 22, 8.4, '#ffffff');
+  fillEllipse(x - 5, y - 26, 4, 2.4, 'rgba(190,220,245,0.6)');
+  // hat (difference colour)
+  fillRectC(x - 9, y - 32, 18, 3.4, mods.has('hat') ? '#2e86c1' : '#c0392b');
+  pathRoundRect(x - 6, y - 42, 12, 11, 3); g.fillStyle = mods.has('hat') ? '#2e86c1' : '#c0392b'; g.fill();
+  // carrot nose (difference: gone)
+  if (!mods.has('nose')) fillTriangle(x + 3, y - 23, x + 17, y - 20.4, x + 3, y - 19.6, '#e67e22');
+  fillCircle(x - 3, y - 24, 1.4, '#222'); fillCircle(x + 3, y - 24, 1.4, '#222');
+  // buttons (difference: one missing)
+  const buttonCount = mods.has('buttons') ? 2 : 3;
+  for (let i = 0; i < buttonCount; i++) fillCircle(x, y - 8 + i * 8, 1.9, '#2c3e50');
+  strokeLine(x - 11, y - 8, x - 22, y - 16, '#7a4a2b', 2.6);
+  strokeLine(x + 11, y - 8, x + 22, y - 18, '#7a4a2b', 2.6);
+  fillRectC(x - 8, y - 15, 16, 4.4, '#27ae60');
+}
+
+function paintSnowyVillage(mods) {
+  // pale winter sky, falling-snow specks (fixed seed: identical panels)
+  verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#b8d4ea'], [0.45, '#d6e8f5'], [0.72, '#eef6fb'], [1, '#ffffff']]);
+  if (!mods.has('sun')) { fillCircle(54, 40, 13, '#ffedb8'); fillCircle(54, 40, 20, 'rgba(255,237,184,0.35)'); }
+  drawCloud(150, 34, 0.9, 'rgba(255,255,255,0.9)');
+  drawCloud(268, 56, 0.7, 'rgba(255,255,255,0.8)');
+  if (mods.has('bird')) drawBird(200, 50, 1.1, '#4a6a7a');
+  drawBird(120, 64, 0.8, '#6a8aa0');
+  // distant snowy hills + pine forest
+  fillEllipse(60, 140, 120, 30, '#e8f2fa');
+  fillEllipse(320, 138, 120, 32, '#ddeef9');
+  drawSnowPine(24, 142, 0.9, false);
+  drawSnowPine(356, 146, 1, false);
+  drawSnowPine(140, 132, 0.7, false);
+  // snow ground
+  verticalGradient(0, 150, SCENE_W, 170, [[0, '#f4fafe'], [1, '#dceef9']]);
+  const driftRand = mulberry32(7707);
+  for (let i = 0; i < 26; i++) fillEllipse(driftRand() * SCENE_W, 160 + driftRand() * 150, 14 + driftRand() * 16, 3 + driftRand() * 3, 'rgba(180,212,238,0.3)');
+  // left house: chimney smoke, dark window, wreath (differences)
+  drawSnowHouse(34, 118, 86, '#f2d5b8', '#a5563a');
+  fillRectC(86, 86, 12, 22, '#8a5a33');
+  if (!mods.has('smoke')) {
+    fillCircle(92, 80, 5, 'rgba(255,255,255,0.85)');
+    fillCircle(98, 70, 6.4, 'rgba(255,255,255,0.75)');
+    fillCircle(106, 60, 7.6, 'rgba(255,255,255,0.6)');
+  }
+  if (mods.has('window')) {
+    fillRectC(42, 130, 13, 13, '#5d7a90');
+    strokeLine(48, 130, 48, 143, '#3c5266', 1.6);
+  }
+  if (!mods.has('wreath')) {
+    g.strokeStyle = '#2e8c44'; g.lineWidth = 3.4;
+    g.beginPath(); g.arc(77, 150, 6, 0, Math.PI * 2); g.stroke();
+    fillCircle(77, 144, 2, '#e74c3c'); fillCircle(72, 153, 1.8, '#ffd166'); fillCircle(82, 153, 1.8, '#e74c3c');
+  }
+  // centre house: roof colour + village sign (differences)
+  drawSnowHouse(142, 124, 88, '#d8e8f5', mods.has('roof') ? '#2e86c1' : '#c0392b');
+  fillRectC(196, 94, 11, 20, '#8a5a33');
+  fillCircle(202, 88, 4.6, 'rgba(255,255,255,0.8)');
+  fillRectC(183, 172, 5, 22, '#7a4a2b');
+  drawSignBoard(186, 168, 92, 20, mods.has('sign') ? 'DESA ES' : 'DESA SALJU', '#7a4a2b', '#fff3d6', 12);
+  // right house: icicles + window cat (differences)
+  drawSnowHouse(254, 118, 86, '#f5e0c8', '#7a5a9e');
+  fillTriangle(256, 122, 262, 122, 259, 136, 'rgba(190,225,250,0.9)');
+  if (!mods.has('icicles')) fillTriangle(264, 122, 270, 122, 267, 138, 'rgba(190,225,250,0.9)');
+  fillTriangle(272, 122, 278, 122, 275, 134, 'rgba(190,225,250,0.9)');
+  if (mods.has('catWin')) {
+    fillEllipse(324, 140, 4.6, 3.2, '#3c4450');
+    fillCircle(328, 136, 2.6, '#3c4450');
+    fillTriangle(326, 134, 327, 131, 329, 134, '#3c4450');
+    fillTriangle(329, 134, 331, 131, 331, 135, '#3c4450');
+  }
+  // decorated pines + tree star (difference: appears)
+  drawSnowPine(330, 196, 1.25, true);
+  if (mods.has('star')) drawStar(330, 108, 7, '#ffd166');
+  drawSnowPine(36, 206, 1.05, true);
+  drawSnowPine(128, 216, 0.8, false);
+  // lamp post (difference: the light colour)
+  fillRectC(236, 182, 4, 52, '#3c4450');
+  fillCircle(238, 176, 10, mods.has('lamp') ? 'rgba(127,232,220,0.3)' : 'rgba(255,216,115,0.3)');
+  fillCircle(238, 176, 6, mods.has('lamp') ? '#7fe8dc' : '#ffd873');
+  fillRectC(232, 234, 12, 3, '#2c333c');
+  drawLampPost(96, 240, 44);
+  // frozen pond with skate marks
+  fillEllipse(96, 262, 62, 20, '#bfe0f2');
+  fillEllipse(96, 258, 50, 15, '#d6eefc');
+  g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 1.4;
+  g.beginPath(); g.ellipse(96, 260, 30, 8, 0, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.ellipse(96, 260, 16, 4.4, 0, 0, Math.PI * 2); g.stroke();
+  // sled (difference colour)
+  const sledColour = mods.has('sled') ? '#27ae60' : '#c0392b';
+  fillRectC(130, 266, 40, 6, sledColour);
+  fillRectC(134, 272, 5, 8, '#7a4a2b'); fillRectC(160, 272, 5, 8, '#7a4a2b');
+  g.strokeStyle = '#5d6d7e'; g.lineWidth = 2.4;
+  g.beginPath(); g.moveTo(126, 282); g.lineTo(176, 282); g.stroke();
+  g.beginPath(); g.arc(178, 279, 4, -Math.PI / 2, Math.PI / 2); g.stroke();
+  fillCircle(144, 262, 5, '#f7dc6f'); fillCircle(158, 262, 5, '#5dade2');
+  // footprints (difference: the trail changes)
+  const printSteps = mods.has('prints') ? 3 : 5;
+  for (let i = 0; i < printSteps; i++) {
+    fillEllipse(92 + i * 9, 292 + (i % 2) * 5, 3.6, 2.2, 'rgba(150,190,225,0.65)');
+  }
+  // snowman (hat, nose, buttons are differences)
+  drawSnowman(296, 232, mods);
+  // gift (difference: appears)
+  if (mods.has('gift')) {
+    fillRectC(330, 276, 20, 16, '#e74c3c');
+    fillRectC(330, 276, 20, 4, '#ffd166');
+    fillRectC(338, 276, 4, 16, '#ffd166');
+    fillEllipse(336, 274, 4, 2.4, '#ffd166'); fillEllipse(344, 274, 4, 2.4, '#ffd166');
+  }
+  // children, snowballs, shovel, fence
+  drawPerson(206, 268, 0.85, '#e67e22', '#34495e', '#f0c297', '#c0392b');
+  drawPerson(224, 272, 0.8, '#5dade2', '#5d4037', '#e8b08a', '#27ae60');
+  fillCircle(248, 288, 6, '#ffffff'); fillCircle(248, 280, 4.4, '#ffffff'); fillCircle(248, 274, 3, '#ffffff');
+  fillCircle(176, 292, 4, '#ffffff'); fillCircle(186, 296, 3.4, '#ffffff');
+  strokeLine(56, 272, 48, 292, '#a06a3a', 3);
+  fillTriangle(42, 292, 54, 292, 48, 304, '#c0392b');
+  for (let i = 0; i < 8; i++) fillRectC(150 + i * 14, 196, 3.4, 12, 'rgba(122,74,43,0.6)');
+  strokeLine(148, 201, 262, 201, 'rgba(122,74,43,0.55)', 2.4);
+  // falling snow specks, identical on both panels (fixed seed)
+  const snowRand = mulberry32(7708);
+  for (let i = 0; i < 60; i++) fillCircle(snowRand() * SCENE_W, snowRand() * SCENE_H, 1 + snowRand() * 1.4, 'rgba(255,255,255,0.75)');
+  // foreground snow sparkle along the bottom edge
+  const sparkleRand = mulberry32(91);
+  for (let i = 0; i < 30; i++) {
+    const x = sparkleRand() * SCENE_W, y = 300 + sparkleRand() * 16;
+    drawStar(x, y, 2 + sparkleRand() * 1.6, 'rgba(255,255,255,0.9)');
+    fillCircle(x + 8, y + 3, 1.2, 'rgba(190,220,245,0.8)');
+  }
+  fillEllipse(60, 316, 40, 6, 'rgba(255,255,255,0.65)');
+  fillEllipse(310, 317, 44, 6, 'rgba(255,255,255,0.6)');
+}
+
+const SCENE_PAINTERS = [paintMorningMarket, paintWorkshop, paintParkPond, paintCozyKitchen, paintHarborDusk, paintLanternNightMarket, paintSnowyVillage];
 
 function paintScene(levelIndex, mods) {
   SCENE_PAINTERS[levelIndex](mods);
