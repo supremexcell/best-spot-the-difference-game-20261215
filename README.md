@@ -12,9 +12,9 @@ desktop browser from its own static files.
 
 ## The game
 
-**Double Take** — seven hand-drawn scenes, each shown twice side by side,
-with sneaky changes hidden in the right-hand picture (77 differences in
-all, ramping 5 / 7 / 9 / 11 / 13 / 15 / 17):
+**Double Take** — eight hand-drawn scenes, each shown twice side by side,
+with sneaky changes hidden in the right-hand picture (96 differences in
+all, ramping 5 / 7 / 9 / 11 / 13 / 15 / 17 / 19):
 
 1. **Morning Market** (2:00) — 5 differences: the sun is gone, the sign
    flips from PASAR PAGI to PASAR SORE, the middle awning changes colour,
@@ -48,6 +48,15 @@ all, ramping 5 / 7 / 9 / 11 / 13 / 15 / 17):
    window, the lamp changed colour, the snowman's hat, nose and
    buttons changed, the sled changed colour, the footprints thinned
    out, and a gift appeared.
+8. **Beach Boardwalk** (5:30) — 19 differences: the sun is gone, another
+   gull appeared, the kite changed colour and lost two tail bows, the
+   big sail changed colour, the small sail shrank, the lifeguard tower
+   lost its flag and changed its roof, the umbrella stripes changed,
+   the ice-cream cart sign flipped from ES KRIM to GELATO, the scoop
+   changed colour, the far umbrella changed colour, a coconut vanished,
+   the bucket changed colour, the sandcastle flag is gone, a starfish
+   and a crab appeared, the towel pattern changed, and the beach ball
+   changed colour.
 
 Click a difference on EITHER picture to mark it — a green ring and check
 appear on both. A big counter in the top bar always reads "n OF m FOUND ·
@@ -62,8 +71,8 @@ difference), +100 points per find with a combo multiplier for fast
 consecutive finds, −10 and a shake for a wrong click, a +5-per-second
 time bonus, star ratings and an S/A/B/C letter grade (from accuracy
 and time left) with a confetti celebration at each level's end, a
-level-select title screen with seven scene cards, and a win screen.
-Keys: H hint, Z magnifier, R restart, 1–7 level, M mute, Enter
+level-select title screen with eight scene cards, and a win screen.
+Keys: H hint, Z magnifier, R restart, 1–8 level, M mute, Enter
 confirm, Esc menu. Sound effects are tiny WebAudio bleeps generated
 in code. The source is split by job: `game/differences.js`
 (difference data), `game/effects.js` (particle bursts, rings and
@@ -96,13 +105,13 @@ Play locally: `node serve.ts`, then open http://127.0.0.1:8080 — or open
 Real renders of the game's own code, taken in headless Chrome at
 768×480 (device scale 2):
 
-- `screenshots/1-cover.jpg` — Level 6 (Lantern Night Market) mid-game:
-  6 of 15 found, 9 to go, accuracy 86%, combo streak lit, checklist
+- `screenshots/1-cover.jpg` — Level 8 (Beach Boardwalk) mid-game:
+  8 of 19 found, 11 to go, accuracy 89%, combo streak lit, checklist
   ticking
 - `screenshots/2-kitchen.jpg` — Level 4 with the magnifier zooming both
   pictures: 5 of 11 found, 6 to go
 - `screenshots/3-hint.jpg` — Level 3 with a hint ring pulsing
-- `screenshots/4-win.jpg` — the win screen over Snowy Village: all 77
+- `screenshots/4-win.jpg` — the win screen over Beach Boardwalk: all 96
   differences found, S grade, confetti falling
 
 ## License
