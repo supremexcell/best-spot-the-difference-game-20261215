@@ -3,8 +3,8 @@
    Two pictures side by side; click a difference on either one. A big
    counter always shows how many remain, a checklist on the right ticks
    each find off by name, and a magnifier (Z) zooms both pictures at
-   the same spot. Seven levels, 5/7/9/11/13/15/17 differences (77 in
-   all), combo scoring with a streak indicator, a live accuracy
+   the same spot. Eight levels, 5/7/9/11/13/15/17/19 differences (96
+   in all), combo scoring with a streak indicator, a live accuracy
    readout, hints, a countdown timer, star ratings and a letter grade
    (S/A/B/C) with a confetti celebration at each level's end. The
    particle, ring and confetti effects live in effects.js. */
@@ -366,8 +366,8 @@ function drawHUD() {
   drawButton(138, 380, 104, 38, '↻ RESTART', '#5dade2', '#10384f', true);
   drawButton(250, 380, 92, 38, '☰ MENU', '#af7ac5', '#33184a', true);
   drawButton(350, 380, 138, 38, magnifierOn ? '🔍 ZOOM: ON' : '🔍 ZOOM: OFF', magnifierOn ? '#27ae60' : '#e8dcc4', magnifierOn ? '#ffffff' : '#7a5a2a', screen === 'play');
-  drawLevelButtons(496, 382, 32, 4, false);
-  drawText('Keys: H hint · Z magnifier · R restart · 1–7 level · M mute · Enter confirm · Esc menu', 384, 448, 10.5, '#8a6a55', 'center', 'normal');
+  drawLevelButtons(496, 384, 28, 3, false);
+  drawText('Keys: H hint · Z magnifier · R restart · 1–8 level · M mute · Enter confirm · Esc menu', 384, 448, 10.5, '#8a6a55', 'center', 'normal');
   drawText(soundMuted ? '🔇' : '🔊', 738, 364, 13, '#8a6a55');
 }
 
@@ -380,20 +380,23 @@ function drawTitle() {
   }
   drawText('DOUBLE TAKE', STAGE_W / 2, 66, 50, '#ffe9a8');
   drawText('S P O T   T H E   D I F F E R E N C E', STAGE_W / 2, 102, 16, '#ffb3d9');
-  drawText('Seven pictures, 77 sneaky changes. Find them all before the clock runs out!', STAGE_W / 2, 128, 13.5, '#e8d8f8', 'center', 'normal');
-  // mini demo panels (Lantern Night Market)
-  g.save(); g.translate(238, 144); g.scale(0.38, 0.38); paintLanternNightMarket(new Set()); g.restore();
-  g.save(); g.translate(392, 144); g.scale(0.38, 0.38); paintLanternNightMarket(modificationSet(5)); g.restore();
+  drawText('Eight pictures, 96 sneaky changes. Find them all before the clock runs out!', STAGE_W / 2, 128, 13.5, '#e8d8f8', 'center', 'normal');
+  // mini demo panels (Beach Boardwalk — the bright level 8 scene),
+  // clipped to their frames so foreground shapes stay inside
+  g.save(); g.beginPath(); g.rect(238, 144, SCENE_W * 0.38, SCENE_H * 0.38); g.clip();
+  g.translate(238, 144); g.scale(0.38, 0.38); paintBeachBoardwalk(new Set()); g.restore();
+  g.save(); g.beginPath(); g.rect(392, 144, SCENE_W * 0.38, SCENE_H * 0.38); g.clip();
+  g.translate(392, 144); g.scale(0.38, 0.38); paintBeachBoardwalk(modificationSet(7)); g.restore();
   g.strokeStyle = '#ffe9a8'; g.lineWidth = 2.4;
   g.strokeRect(238, 144, SCENE_W * 0.38, SCENE_H * 0.38);
   g.strokeRect(392, 144, SCENE_W * 0.38, SCENE_H * 0.38);
   g.strokeStyle = '#27ae60'; g.lineWidth = 3;
-  g.beginPath(); g.arc(238 + 306 * 0.38, 144 + 200 * 0.38, 11, 0, Math.PI * 2); g.stroke();
-  g.beginPath(); g.arc(392 + 306 * 0.38, 144 + 200 * 0.38, 11, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(238 + 200 * 0.38, 144 + 235 * 0.38, 11, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(392 + 200 * 0.38, 144 + 235 * 0.38, 11, 0, Math.PI * 2); g.stroke();
   drawButton(304, 276, 160, 42, '▶  PLAY', '#27ae60', '#ffffff', true);
   drawText('Choose a level — earn stars and an S grade on every picture:', STAGE_W / 2, 338, 12, '#d8c8f0');
-  drawLevelCards(24, 350, 96, 82, 8);
-  drawText('Keys: H hint · Z magnifier · R restart · 1–7 level · M mute · Enter play · Esc menu', STAGE_W / 2, 458, 10.5, 'rgba(232,216,248,0.75)', 'center', 'normal');
+  drawLevelCards(27, 350, 84, 82, 6);
+  drawText('Keys: H hint · Z magnifier · R restart · 1–8 level · M mute · Enter play · Esc menu', STAGE_W / 2, 458, 10.5, 'rgba(232,216,248,0.75)', 'center', 'normal');
 }
 
 const GRADE_COLOURS = { S: '#e67e22', A: '#27ae60', B: '#2e86c1', C: '#8a6a55' };
@@ -554,7 +557,7 @@ window.addEventListener('keydown', ev => {
     else if (screen === 'complete') startLevel(Math.min(levelCount() - 1, level + 1));
     else if (screen === 'win') { score = 0; startLevel(0); }
     else if (screen === 'timeup') startLevel(level);
-  } else if (['1', '2', '3', '4', '5', '6', '7'].includes(key)) {
+  } else if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(key)) {
     const index = Number(key) - 1;
     if (index <= unlockedLevel) startLevel(index);
   }
@@ -575,15 +578,15 @@ function stageShot(name) {
   frozenForShot = true;
   setSoundMuted(true);
   if (name === 'cover') {
-    stars = [3, 3, 2, 3, 2, 0, 0]; unlockedLevel = 6; score = 4300;
-    startLevel(5); timeLeft = 187;
-    ['sign', 'lanternL', 'steam', 'teapot', 'cat', 'banner'].forEach(id => foundIds.add(id));
-    lastFoundId = 'banner'; lastFoundAt = nowT;
+    stars = [3, 3, 2, 3, 2, 3, 2, 0]; unlockedLevel = 7; score = 7300;
+    startLevel(7); timeLeft = 252;
+    ['kite', 'sail', 'umbrella', 'cartSign', 'bucket', 'towel', 'gulls', 'roof'].forEach(id => foundIds.add(id));
+    lastFoundId = 'roof'; lastFoundAt = nowT;
     wrongClicks = 1; combo = 3;
-    score = 4950; levelScore = 650;
-    message = 'Found: the banner changed!'; messageUntil = 1e9;
+    score = 8150; levelScore = 850;
+    message = 'Found: the tower roof changed colour!'; messageUntil = 1e9;
   } else if (name === 'kitchen') {
-    stars = [3, 3, 2, 0, 0, 0, 0]; unlockedLevel = 6; score = 2400;
+    stars = [3, 3, 2, 0, 0, 0, 0, 0]; unlockedLevel = 7; score = 2400;
     startLevel(3); timeLeft = 142;
     ['kettle', 'jars', 'cat', 'pans', 'mitt'].forEach(id => foundIds.add(id));
     lastFoundId = 'mitt'; lastFoundAt = nowT;
@@ -594,27 +597,27 @@ function stageShot(name) {
     updateHover(lensPos.x, lensPos.y);
     message = 'Magnifier on — spot the kettle!'; messageUntil = 1e9;
   } else if (name === 'hint') {
-    stars = [3, 2, 0, 0, 0, 0, 0]; unlockedLevel = 6; score = 1500;
+    stars = [3, 2, 0, 0, 0, 0, 0, 0]; unlockedLevel = 7; score = 1500;
     startLevel(2); timeLeft = 121;
     ['duck', 'kite', 'sign', 'frog'].forEach(id => foundIds.add(id));
     score = 1900; hintsLeft = 2; hintsUsed = 1; wrongClicks = 1;
     hintDiff = differenceById(2, 'bfly'); hintUntil = 1e9;
     message = 'Hint: look inside the pulsing ring!'; messageUntil = 1e9;
   } else if (name === 'win') {
-    stars = [3, 3, 3, 2, 3, 3, 3]; unlockedLevel = 6; score = 9100;
-    totalFinds = 77; totalWrong = 6;
-    level = 6; timeLeft = 88;
-    foundIds = new Set(differencesOf(6).map(d => d.id));
+    stars = [3, 3, 3, 2, 3, 3, 3, 3]; unlockedLevel = 7; score = 11800;
+    totalFinds = 96; totalWrong = 7;
+    level = 7; timeLeft = 96;
+    foundIds = new Set(differencesOf(7).map(d => d.id));
     wrongClicks = 1; hintsUsed = 1;
-    lastAccuracy = 96;
-    lastGrade = computeGrade(lastAccuracy, 88 / LEVELS[6].time);
+    lastAccuracy = 95;
+    lastGrade = computeGrade(lastAccuracy, 96 / LEVELS[7].time);
     screen = 'win';
     spawnConfetti();
     spawnConfetti();
   } else if (name === 'title') {
-    stars = [3, 2, 3, 0, 0, 0, 0]; unlockedLevel = 3; screen = 'title';
+    stars = [3, 2, 3, 0, 0, 0, 0, 0]; unlockedLevel = 3; screen = 'title';
   } else if (name === 'snowy') {
-    stars = [3, 3, 3, 2, 3, 3, 0]; unlockedLevel = 6; score = 7600;
+    stars = [3, 3, 3, 2, 3, 3, 0, 0]; unlockedLevel = 7; score = 7600;
     startLevel(6); timeLeft = 214;
     ['roof', 'sign', 'sled', 'smoke', 'lamp'].forEach(id => foundIds.add(id));
     lastFoundId = 'lamp'; lastFoundAt = nowT;
@@ -665,6 +668,20 @@ window.__std = {
   canvasRect: () => {
     const rect = canvas.getBoundingClientRect();
     return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  },
+  /* Count the canvas fill/stroke/text primitives one scene paint
+     issues, so the play-test can prove scene density. */
+  countPrimitives: (levelIndex) => {
+    let count = 0;
+    const methods = ['fill', 'fillRect', 'stroke', 'fillText', 'strokeRect'];
+    const originals = {};
+    for (const method of methods) {
+      originals[method] = g[method];
+      g[method] = function (...args) { count++; return originals[method].apply(this, args); };
+    }
+    try { paintScene(levelIndex, new Set()); }
+    finally { for (const method of methods) g[method] = originals[method]; }
+    return count;
   },
 };
 
