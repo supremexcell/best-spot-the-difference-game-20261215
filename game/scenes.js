@@ -1,6 +1,6 @@
 'use strict';
 /* Double Take — scene painters.
-   Five hand-drawn canvas scenes in a 372x320 coordinate space. Each
+   Eight hand-drawn canvas scenes in a 372x320 coordinate space. Each
    painter takes the set of difference ids that are "switched on" for
    the right-hand picture: an empty set paints the original, the full
    set paints the altered copy. Scattered detail uses a seeded RNG so
@@ -62,6 +62,69 @@ function drawText(text, x, y, size, colour, align, weight) {
 }
 
 function groundShadow(x, y, rx) { fillEllipse(x, y, rx, rx * 0.28, 'rgba(60,30,20,0.18)'); }
+
+/* Soft elliptical drop shadow: two stacked translucent ellipses so a
+   big object sits ON the ground instead of floating over it. Drawn
+   before the object itself, so it can never cover a difference. */
+function drawSoftShadow(x, y, rx, ry) {
+  fillEllipse(x, y, rx, ry, 'rgba(40,25,15,0.16)');
+  fillEllipse(x, y, rx * 0.72, ry * 0.7, 'rgba(40,25,15,0.16)');
+  fillEllipse(x, y, rx * 0.44, ry * 0.46, 'rgba(40,25,15,0.14)');
+}
+
+/* Named sky/wall gradient: top colour, horizon colour, foot colour. */
+function skyGradient(topColour, midColour, footColour) {
+  verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, topColour], [0.55, midColour], [1, footColour]]);
+}
+
+/* Subtle vignette painted over the background only (call it right
+   after the sky/ground, before objects): the panel edges deepen so
+   the bright centre reads first, even at thumbnail size. */
+function sceneVignette(edgeColour) {
+  const grad = g.createRadialGradient(SCENE_W / 2, SCENE_H / 2, SCENE_H * 0.42, SCENE_W / 2, SCENE_H / 2, SCENE_W * 0.72);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, edgeColour);
+  g.fillStyle = grad; g.fillRect(0, 0, SCENE_W, SCENE_H);
+}
+
+/* Foreground layer: larger, darker near-shapes hugging the bottom
+   corners (leaves, rocks, shells, snow) so the panel reads with
+   depth. `kind` picks the corner dressing; every shape stays in the
+   outer 34px at the bottom, clear of every difference radius. */
+function foregroundLayer(kind) {
+  if (kind === 'leaves') {
+    fillEllipse(8, 322, 34, 15, 'rgba(35,95,45,0.85)');
+    fillEllipse(364, 324, 36, 16, 'rgba(35,95,45,0.85)');
+    fillEllipse(30, 316, 18, 9, 'rgba(60,140,70,0.8)');
+    fillEllipse(342, 317, 18, 9, 'rgba(60,140,70,0.8)');
+    fillCircle(14, 310, 3.2, '#ff8fab'); fillCircle(358, 311, 3.2, '#ffd166');
+  } else if (kind === 'rocks') {
+    fillEllipse(10, 324, 32, 14, 'rgba(90,70,55,0.8)');
+    fillEllipse(362, 325, 34, 15, 'rgba(90,70,55,0.8)');
+    fillEllipse(30, 318, 15, 8, 'rgba(120,95,70,0.75)');
+    fillEllipse(344, 318, 15, 8, 'rgba(120,95,70,0.75)');
+  } else if (kind === 'snow') {
+    fillEllipse(8, 324, 36, 14, 'rgba(255,255,255,0.92)');
+    fillEllipse(364, 325, 38, 15, 'rgba(255,255,255,0.92)');
+    fillEllipse(34, 318, 17, 8, 'rgba(230,244,252,0.9)');
+    fillEllipse(340, 318, 17, 8, 'rgba(230,244,252,0.9)');
+  } else if (kind === 'shells') {
+    fillEllipse(10, 324, 34, 15, 'rgba(222,184,120,0.9)');
+    fillEllipse(362, 325, 36, 16, 'rgba(222,184,120,0.9)');
+    fillEllipse(24, 312, 6, 3.4, '#fff3d6'); fillEllipse(350, 313, 6, 3.4, '#ffd9e8');
+    fillCircle(36, 316, 2.6, '#ff9f68'); fillCircle(338, 317, 2.6, '#7fe8dc');
+  } else if (kind === 'planks') {
+    fillEllipse(10, 324, 34, 14, 'rgba(70,45,25,0.8)');
+    fillEllipse(362, 325, 36, 15, 'rgba(70,45,25,0.8)');
+    strokeLine(0, 316, 40, 316, 'rgba(40,25,12,0.5)', 2.4);
+    strokeLine(332, 317, 372, 317, 'rgba(40,25,12,0.5)', 2.4);
+  } else if (kind === 'floor') {
+    fillEllipse(10, 325, 34, 14, 'rgba(120,80,45,0.75)');
+    fillEllipse(362, 326, 36, 15, 'rgba(120,80,45,0.75)');
+    fillEllipse(28, 318, 14, 7, 'rgba(150,105,60,0.7)');
+    fillEllipse(346, 319, 14, 7, 'rgba(150,105,60,0.7)');
+  }
+}
 
 function verticalGradient(x, y, w, h, stops) {
   const grad = g.createLinearGradient(x, y, x, y + h);
@@ -332,6 +395,7 @@ function drawSnowHouse(x, y, w, wall, roof) {
 
 function paintMorningMarket(mods) {
   verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#ffe3b3'], [0.45, '#ffd9a0'], [0.72, '#f7c489'], [1, '#e8a86b']]);
+  sceneVignette('rgba(140,80,30,0.13)');
   if (!mods.has('sun')) { fillCircle(326, 40, 17, '#ffdf6b'); fillCircle(326, 40, 24, 'rgba(255,223,107,0.3)'); }
   drawCloud(70, 34, 1, 'rgba(255,250,240,0.9)');
   drawCloud(200, 22, 0.8, 'rgba(255,250,240,0.8)');
@@ -361,6 +425,12 @@ function paintMorningMarket(mods) {
   for (let i = 0; i < 26; i++) fillEllipse(groundRand() * SCENE_W, 244 + groundRand() * 66, 7 + groundRand() * 8, 3 + groundRand() * 2, 'rgba(120,75,35,0.25)');
   fillEllipse(96, 292, 34, 7, 'rgba(140,190,230,0.55)');
   fillEllipse(96, 290, 24, 4, 'rgba(200,230,250,0.6)');
+  // v4 depth: soft shadows grounding each stall and shopper
+  drawSoftShadow(72, 234, 62, 9);
+  drawSoftShadow(201, 234, 60, 9);
+  drawSoftShadow(315, 234, 54, 8);
+  drawSoftShadow(140, 238, 16, 4);
+  drawSoftShadow(258, 242, 16, 4);
   // main sign
   fillRectC(92, 116, 6, 26, '#7a4a2b');
   drawSignBoard(96, 104, 118, 26, mods.has('sign') ? 'PASAR SORE' : 'PASAR PAGI', '#fff3d6', '#a0522d', 15);
@@ -437,16 +507,18 @@ function paintMorningMarket(mods) {
   fillCircle(8, 230, 2.6, '#ff8fab'); fillCircle(366, 234, 2.6, '#ffd166');
   drawFlowerPot(66, 306, '#8e44ad', '#ffd166');
   fillEllipse(150, 300, 9, 6, '#c9a86f'); fillEllipse(316, 304, 10, 6, '#bfa06a');
+  foregroundLayer('leaves');
 }
 
 /* ================= SCENE 2: The Workshop ================= */
 
 function paintWorkshop(mods) {
   verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#e8d5b5'], [0.6, '#dcc39a'], [1, '#c9a86f']]);
+  sceneVignette('rgba(90,60,30,0.14)');
   drawBrickPattern(0, 0, SCENE_W, 250, 'rgba(150,110,70,0.16)');
   const dustRand = mulberry32(64);
   for (let i = 0; i < 24; i++) fillCircle(dustRand() * SCENE_W, 210 + dustRand() * 96, 1.4, 'rgba(255,246,220,0.5)');
-  fillRectC(0, 250, SCENE_W, 70, '#8a6a45');
+  verticalGradient(0, 250, SCENE_W, 70, [[0, '#9c7a50'], [1, '#75552f']]);
   for (let i = 0; i < 8; i++) strokeLine(0, 258 + i * 8, SCENE_W, 258 + i * 8, 'rgba(90,60,30,0.35)', 2);
   // window
   pathRoundRect(140, 18, 92, 86, 6); g.fillStyle = '#bfe3f2'; g.fill();
@@ -495,7 +567,9 @@ function paintWorkshop(mods) {
   fillTriangle(52 - 14 * lampScale, 182, 52 + 14 * lampScale, 182, 52, 182 - 18 * lampScale, '#f5b041');
   fillCircle(52, 182 - 4 * lampScale, 4 * lampScale, '#ffe9a8');
   fillRectC(40, 196, 24, 5, '#3c4450');
-  // workbench
+  // workbench (v4 depth: one long soft shadow under the bench)
+  drawSoftShadow(185, 270, 168, 9);
+  drawSoftShadow(52, 202, 20, 4);
   fillRectC(20, 202, 330, 12, '#9c6a3a');
   fillRectC(28, 214, 10, 52, '#7a4a2b'); fillRectC(332, 214, 10, 52, '#7a4a2b');
   fillRectC(20, 262, 330, 7, '#8a5a33');
@@ -556,6 +630,7 @@ function paintWorkshop(mods) {
   fillRectC(296, 292, 40, 14, '#8a5a33'); fillRectC(302, 284, 12, 10, '#c0392b'); fillRectC(318, 286, 12, 8, '#2e86c1');
   fillCircle(52, 306, 5, '#95a5a6'); fillCircle(66, 310, 4, '#7f8c8d'); fillCircle(238, 306, 4.4, '#95a5a6');
   drawText('JAM 8-5', 70, 84, 8, '#7a6a55');
+  foregroundLayer('floor');
 }
 
 /* ================= SCENE 3: Park & Pond ================= */
@@ -603,6 +678,7 @@ function drawSquirrel(x, y, scale) {
 
 function paintParkPond(mods) {
   verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#aee3f5'], [0.5, '#cdeffd'], [0.75, '#e6f7d9'], [1, '#b7e39a']]);
+  sceneVignette('rgba(40,110,60,0.12)');
   if (!mods.has('cloud')) { fillCircle(96, 44, 15, '#ffdf6b'); fillCircle(96, 44, 21, 'rgba(255,223,107,0.3)'); }
   drawCloud(96, 44, 1.05, 'rgba(255,255,255,0.95)');
   drawCloud(210, 30, 0.8, 'rgba(255,255,255,0.9)');
@@ -693,7 +769,9 @@ function paintParkPond(mods) {
     fillEllipse(257, 153, 5.5, 3.5, '#d2b4de'); fillEllipse(267, 153, 5.5, 3.5, '#d2b4de');
     strokeLine(262, 142, 262, 156, '#5b2c6f', 2.4);
   }
-  // picnic table, basket, mushrooms, frisbee
+  // picnic table, basket, mushrooms, frisbee (v4 depth: soft shadows)
+  drawSoftShadow(314, 220, 30, 5);
+  drawSoftShadow(118, 232, 14, 3.6);
   fillRectC(292, 196, 44, 6, '#e74c3c'); fillRectC(292, 196, 44, 2, '#fff');
   fillRectC(296, 202, 6, 14, '#c0392b'); fillRectC(326, 202, 6, 14, '#c0392b');
   fillCircle(306, 192, 5, '#f7dc6f'); fillCircle(322, 192, 5, '#e67e22');
@@ -727,14 +805,16 @@ function paintParkPond(mods) {
   fillEllipse(120, 246, 18, 3.4, 'rgba(90,140,160,0.3)');
   fillEllipse(238, 250, 16, 3, 'rgba(90,140,160,0.3)');
   drawBird(230, 78, 0.7, '#4a6a7a'); drawBird(258, 92, 0.6, '#4a6a7a');
+  foregroundLayer('leaves');
 }
 
 /* ================= SCENE 4: Cozy Kitchen ================= */
 
 function paintCozyKitchen(mods) {
   verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#fdf0d8'], [0.55, '#f7e3bc'], [1, '#eecfa0']]);
+  sceneVignette('rgba(140,90,40,0.12)');
   drawTilePattern(0, 130, SCENE_W, 132, 'rgba(190,150,100,0.18)');
-  fillRectC(0, 262, SCENE_W, 58, '#c98d5a');
+  verticalGradient(0, 262, SCENE_W, 58, [[0, '#d89a62'], [1, '#b87a45']]);
   for (let i = 0; i < 6; i++) strokeLine(0, 270 + i * 9, SCENE_W, 270 + i * 9, 'rgba(120,75,35,0.3)', 2);
   // rug (difference pattern)
   pathRoundRect(176, 282, 100, 30, 8); g.fillStyle = mods.has('rug') ? '#5dade2' : '#e67e22'; g.fill();
@@ -787,7 +867,10 @@ function paintCozyKitchen(mods) {
     pathRoundRect(154, 148, 8, 12, 4); g.fillStyle = '#e67e22'; g.fill();
     fillRectC(142, 138, 16, 5, '#fdf0d8');
   }
-  // stove + kettle (difference colour)
+  // stove + kettle (difference colour; v4 depth: soft shadows first)
+  drawSoftShadow(96, 264, 48, 6);
+  drawSoftShadow(313, 264, 36, 6);
+  drawSoftShadow(218, 277, 30, 5);
   pathRoundRect(52, 178, 88, 84, 6); g.fillStyle = '#eef2f5'; g.fill();
   g.strokeStyle = '#95a5a6'; g.lineWidth = 3; g.stroke();
   fillCircle(74, 192, 9, '#34495e'); fillCircle(118, 192, 9, '#34495e');
@@ -852,6 +935,7 @@ function paintCozyKitchen(mods) {
   g.strokeStyle = '#a0522d'; g.lineWidth = 1.6; g.stroke();
   drawText('RESEP', 25, 104, 5.5, '#a0522d');
   strokeLine(20, 110, 30, 110, 'rgba(122,90,60,0.6)', 1.2); strokeLine(20, 115, 28, 115, 'rgba(122,90,60,0.6)', 1.2);
+  foregroundLayer('floor');
 }
 
 /* ================= SCENE 5: Harbor at Dusk ================= */
@@ -892,6 +976,7 @@ function drawStandingGull(x, y, scale) {
 function paintHarborDusk(mods) {
   // dusk sky
   verticalGradient(0, 0, SCENE_W, 162, [[0, '#33265e'], [0.45, '#7a3b6e'], [0.75, '#c95d63'], [1, '#f7a56b']]);
+  sceneVignette('rgba(16,10,36,0.16)');
   const starRand = mulberry32(99);
   for (let i = 0; i < 26; i++) fillCircle(starRand() * SCENE_W, starRand() * 66, 1.3, 'rgba(255,255,255,0.8)');
   // moon (difference: appears on the right)
@@ -970,6 +1055,10 @@ function paintHarborDusk(mods) {
     strokeLine(px, py, px, py + 12, 'rgba(60,35,15,0.35)', 2);
   }
   fillRectC(28, 228, 8, 22, '#5b3a24'); fillRectC(148, 228, 8, 22, '#5b3a24'); fillRectC(268, 228, 8, 22, '#5b3a24');
+  // v4 depth: soft shadows under the pier props
+  drawSoftShadow(124, 284, 32, 5);
+  drawSoftShadow(196, 294, 20, 4);
+  drawSoftShadow(296, 292, 28, 5);
   // harbour sign (difference: the word changes)
   fillRectC(53, 238, 6, 36, '#5b3a24');
   drawSignBoard(56, 232, 88, 24, mods.has('sign') ? 'DERMAGA' : 'PELABUHAN', '#f7ead0', '#7a3b2e', 13);
@@ -1014,6 +1103,7 @@ function paintHarborDusk(mods) {
   const starRand2 = mulberry32(300);
   for (let i = 0; i < 16; i++) fillCircle(starRand2() * SCENE_W, starRand2() * 50, 1.1, 'rgba(255,255,255,0.7)');
   fillEllipse(196, 292, 18, 3.4, 'rgba(30,20,10,0.25)');
+  foregroundLayer('planks');
 }
 
 /* ================= SCENE 6: Lantern Night Market ================= */
@@ -1041,6 +1131,7 @@ function drawSteamCurls(x, y, scale) {
 function paintLanternNightMarket(mods) {
   // night sky with stars and rooftop silhouettes
   verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#191238'], [0.4, '#2a1c52'], [0.68, '#4a2a5e'], [1, '#6e3a52']]);
+  sceneVignette('rgba(8,4,20,0.18)');
   const starRand = mulberry32(6606);
   for (let i = 0; i < 70; i++) fillCircle(starRand() * SCENE_W, starRand() * 110, 0.9 + starRand() * 1.1, 'rgba(255,255,255,' + (0.35 + starRand() * 0.55) + ')');
   if (mods.has('moon')) {
@@ -1119,6 +1210,9 @@ function paintLanternNightMarket(mods) {
   drawLantern(22, 256, 6, '#ff6b6b', 'rgba(255,107,107,0.18)');
   drawLantern(356, 250, 6, '#7fe8dc', 'rgba(127,232,220,0.16)');
   // tables, stools, people, animals (dog + cat differences)
+  drawSoftShadow(96, 288, 26, 5);
+  drawSoftShadow(282, 302, 24, 5);
+  drawSoftShadow(186, 288, 18, 4);
   fillEllipse(96, 268, 20, 6, '#8a5a33'); fillRectC(93, 268, 5, 16, '#6b4226');
   fillCircle(90, 262, 4.4, '#f7ead0'); fillCircle(102, 262, 4.4, '#f7ead0');
   fillRectC(70, 272, 12, 10, '#6b4226'); fillRectC(112, 272, 12, 10, '#6b4226');
@@ -1160,6 +1254,7 @@ function drawSnowman(x, y, mods) {
 function paintSnowyVillage(mods) {
   // pale winter sky, falling-snow specks (fixed seed: identical panels)
   verticalGradient(0, 0, SCENE_W, SCENE_H, [[0, '#b8d4ea'], [0.45, '#d6e8f5'], [0.72, '#eef6fb'], [1, '#ffffff']]);
+  sceneVignette('rgba(90,130,170,0.12)');
   if (!mods.has('sun')) { fillCircle(54, 40, 13, '#ffedb8'); fillCircle(54, 40, 20, 'rgba(255,237,184,0.35)'); }
   drawCloud(150, 34, 0.9, 'rgba(255,255,255,0.9)');
   drawCloud(268, 56, 0.7, 'rgba(255,255,255,0.8)');
@@ -1175,6 +1270,10 @@ function paintSnowyVillage(mods) {
   verticalGradient(0, 150, SCENE_W, 170, [[0, '#f4fafe'], [1, '#dceef9']]);
   const driftRand = mulberry32(7707);
   for (let i = 0; i < 26; i++) fillEllipse(driftRand() * SCENE_W, 160 + driftRand() * 150, 14 + driftRand() * 16, 3 + driftRand() * 3, 'rgba(180,212,238,0.3)');
+  // v4 depth: soft shadows grounding the three houses
+  drawSoftShadow(77, 167, 50, 6);
+  drawSoftShadow(186, 173, 52, 6);
+  drawSoftShadow(297, 167, 50, 6);
   // left house: chimney smoke, dark window, wreath (differences)
   drawSnowHouse(34, 118, 86, '#f2d5b8', '#a5563a');
   fillRectC(86, 86, 12, 22, '#8a5a33');
@@ -1269,9 +1368,281 @@ function paintSnowyVillage(mods) {
   }
   fillEllipse(60, 316, 40, 6, 'rgba(255,255,255,0.65)');
   fillEllipse(310, 317, 44, 6, 'rgba(255,255,255,0.6)');
+  foregroundLayer('snow');
 }
 
-const SCENE_PAINTERS = [paintMorningMarket, paintWorkshop, paintParkPond, paintCozyKitchen, paintHarborDusk, paintLanternNightMarket, paintSnowyVillage];
+/* ================= SCENE 8: Beach Boardwalk ================= */
+
+function drawPalmTree(x, yBase, lean, coconutCount) {
+  const topX = x + lean, topY = yBase - 178;
+  g.strokeStyle = '#8a5a33'; g.lineWidth = 7; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x, yBase);
+  g.quadraticCurveTo(x + lean * 0.4, yBase - 90, topX, topY); g.stroke();
+  g.strokeStyle = '#a06a3a'; g.lineWidth = 3;
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 6;
+    const px = x + lean * t * t, py = yBase - 178 * t;
+    strokeLine(px - 3, py, px + 3, py - 3, '#6b4226', 1.8);
+  }
+  for (let i = 0; i < 9; i++) {
+    const angle = -Math.PI * 0.92 + i * (Math.PI * 0.84 / 8);
+    const len = 44 - Math.abs(i - 4) * 3;
+    const endX = topX + Math.cos(angle) * len, endY = topY + Math.sin(angle) * len * 0.55 + 13;
+    g.strokeStyle = i % 2 ? '#2e9c4f' : '#3fb45f'; g.lineWidth = 3.4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(topX, topY);
+    g.quadraticCurveTo(topX + Math.cos(angle) * len * 0.55, topY + Math.sin(angle) * len * 0.4 - 7, endX, endY); g.stroke();
+    for (let j = 1; j <= 3; j++) {
+      const t = j / 4;
+      const lx = topX + (endX - topX) * t, ly = topY + (endY - topY) * t - 4 * (1 - t);
+      strokeLine(lx, ly, lx + 4, ly + 6, '#2e8c44', 1.6);
+    }
+  }
+  const coconutSpots = [[-8, 9], [0, 13], [8, 9]];
+  for (let i = 0; i < coconutCount; i++) {
+    fillCircle(topX + coconutSpots[i][0], topY + coconutSpots[i][1], 4.6, '#6b4226');
+    fillCircle(topX + coconutSpots[i][0] - 1.4, topY + coconutSpots[i][1] - 1.4, 1.4, '#a06a3a');
+  }
+}
+
+function drawBeachUmbrella(x, y, r, wedgeCount, colourA, colourB, poleBottom) {
+  strokeLine(x + 3, y + 4, x + 10, poleBottom, '#8a5a33', 3.4);
+  for (let i = 0; i < wedgeCount; i++) {
+    const a1 = Math.PI + (i / wedgeCount) * Math.PI;
+    const a2 = Math.PI + ((i + 1) / wedgeCount) * Math.PI;
+    g.fillStyle = i % 2 ? colourA : colourB;
+    g.beginPath(); g.moveTo(x, y);
+    g.arc(x, y, r, a1, a2); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(120,60,30,0.25)'; g.lineWidth = 1.2; g.stroke();
+  }
+  for (let i = 0; i < wedgeCount; i++) {
+    const a = Math.PI + ((i + 0.5) / wedgeCount) * Math.PI;
+    fillCircle(x + Math.cos(a) * r, y + Math.sin(a) * r, 2.2, colourA);
+  }
+  fillCircle(x, y - r - 2, 3, '#e74c3c');
+  strokeLine(x, y - r, x, y - r - 6, '#8a5a33', 2);
+}
+
+function drawSailboat(x, y, scale, sailColour, sailScale) {
+  fillEllipse(x, y + 9 * scale, 30 * scale, 3.4 * scale, 'rgba(20,70,100,0.3)');
+  fillQuad(x - 28 * scale, y, x + 28 * scale, y, x + 20 * scale, y + 10 * scale, x - 20 * scale, y + 10 * scale, '#c0392b');
+  fillRectC(x - 28 * scale, y, 56 * scale, 3 * scale, '#f7ead0');
+  strokeLine(x, y, x, y - 52 * scale, '#5b3a24', 3 * scale);
+  const top = y - 52 * scale * sailScale;
+  fillTriangle(x + 3 * scale, top, x + 3 * scale, y - 3 * scale, x + 26 * scale * sailScale, y - 3 * scale, sailColour);
+  fillTriangle(x - 3 * scale, y - 44 * scale, x - 3 * scale, y - 3 * scale, x - 20 * scale, y - 3 * scale, '#fdf6e3');
+  fillTriangle(x, y - 52 * scale, x + 9 * scale, y - 49 * scale, x, y - 46 * scale, '#f5b041');
+  fillCircle(x - 12 * scale, y - 6 * scale, 3.4 * scale, '#f0c297');
+  fillCircle(x + 12 * scale, y - 6 * scale, 3.4 * scale, '#e8b08a');
+}
+
+function drawLifeguardTower(mods) {
+  drawSoftShadow(82, 254, 40, 8);
+  strokeLine(64, 190, 58, 250, '#8a5a33', 5);
+  strokeLine(100, 190, 106, 250, '#8a5a33', 5);
+  strokeLine(62, 220, 103, 220, '#a06a3a', 3.4);
+  strokeLine(60, 236, 105, 236, '#a06a3a', 3.4);
+  for (let i = 0; i < 5; i++) strokeLine(70 + i * 6, 196 + i * 11, 94 + i * 2, 196 + i * 11, '#c9a86f', 2.6);
+  pathRoundRect(54, 152, 56, 40, 4); g.fillStyle = '#fdf6e3'; g.fill();
+  g.strokeStyle = '#c9a86f'; g.lineWidth = 2.4; g.stroke();
+  fillRectC(66, 160, 32, 20, '#bfe9f7');
+  strokeLine(82, 160, 82, 180, '#c9a86f', 2.4);
+  fillRectC(74, 184, 16, 5, '#e74c3c'); fillRectC(79.5, 178.5, 5, 16, '#e74c3c');
+  fillTriangle(46, 154, 118, 154, 82, 130, mods.has('roof') ? '#2e86c1' : '#e74c3c');
+  fillTriangle(46, 154, 118, 154, 82, 140, 'rgba(255,255,255,0.25)');
+  strokeLine(82, 130, 82, 108, '#5b3a24', 2.6);
+  if (!mods.has('towerFlag')) fillTriangle(82, 108, 100, 114, 82, 120, '#f5b041');
+  fillCircle(82, 107, 2.4, '#c0392b');
+  g.strokeStyle = '#e74c3c'; g.lineWidth = 4;
+  g.beginPath(); g.arc(112, 204, 8, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#fdf6e3'; g.lineWidth = 4;
+  g.beginPath(); g.arc(112, 204, 8, 0.4, 1.1); g.stroke();
+  g.beginPath(); g.arc(112, 204, 8, 2.2, 2.9); g.stroke();
+  g.beginPath(); g.arc(112, 204, 8, 4.0, 4.7); g.stroke();
+}
+
+function drawIceCreamCart(mods) {
+  drawSoftShadow(200, 254, 38, 7);
+  fillCircle(184, 250, 7, '#3c4450'); fillCircle(184, 250, 3, '#95a5a6');
+  fillCircle(218, 250, 7, '#3c4450'); fillCircle(218, 250, 3, '#95a5a6');
+  pathRoundRect(170, 222, 60, 26, 5); g.fillStyle = '#fdf6e3'; g.fill();
+  g.strokeStyle = '#e8b04b'; g.lineWidth = 2.4; g.stroke();
+  drawSignBoard(200, 235, 56, 17, mods.has('cartSign') ? 'GELATO' : 'ES KRIM', '#ff8fab', '#ffffff', 10.5);
+  fillRectC(166, 214, 68, 8, '#e8b04b');
+  drawAwning(164, 196, 72, '#e74c3c', '#fdf6e3');
+  strokeLine(168, 196, 168, 222, '#8a5a33', 3);
+  strokeLine(232, 196, 232, 222, '#8a5a33', 3);
+  fillTriangle(212, 196, 224, 196, 218, 210, '#e8b06b');
+  strokeLine(214, 200, 222, 200, '#c98d5a', 1.4); strokeLine(215, 204, 221, 204, '#c98d5a', 1.4);
+  fillCircle(218, 193, 7.4, mods.has('scoop') ? '#7fe8b0' : '#ff8fab');
+  fillCircle(215.6, 190.6, 2.2, 'rgba(255,255,255,0.55)');
+  fillCircle(218, 185, 2.2, '#c0392b');
+  fillCircle(182, 208, 5, '#f7dc6f'); fillCircle(192, 208, 5, '#7fe8b0'); fillCircle(202, 208, 5, '#ff8fab');
+  fillRectC(176, 210, 5, 6, '#e8b06b'); fillRectC(186, 210, 5, 6, '#e8b06b'); fillRectC(196, 210, 5, 6, '#e8b06b');
+}
+
+function drawSandcastle(mods) {
+  drawSoftShadow(98, 290, 38, 7);
+  fillEllipse(98, 288, 40, 6, 'rgba(120,190,230,0.45)');
+  fillQuad(68, 288, 128, 288, 120, 262, 76, 262, '#eec27a');
+  fillRectC(70, 252, 16, 34, '#eec27a'); fillRectC(110, 252, 16, 34, '#eec27a');
+  fillRectC(84, 244, 28, 42, '#f2cd85');
+  [70, 110, 84].forEach((x, i) => {
+    const w = i === 2 ? 28 : 16;
+    for (let j = 0; j < 3; j++) fillRectC(x + 1 + j * (w / 3), (i === 2 ? 244 : 252) - 5, w / 3 - 2, 6, '#eec27a');
+  });
+  fillEllipse(98, 282, 7, 9, '#a06a3a');
+  fillEllipse(98, 280, 5, 7, '#6b4226');
+  fillRectC(76, 262, 6, 8, '#a06a3a'); fillRectC(114, 262, 6, 8, '#a06a3a');
+  for (let i = 0; i < 4; i++) strokeLine(72, 268 + i * 5, 124, 268 + i * 5, 'rgba(160,106,58,0.35)', 1.4);
+  fillCircle(80, 276, 2.2, '#ff8fab'); fillCircle(116, 274, 2.2, '#7fe8dc'); fillCircle(88, 258, 2, '#ffffff');
+  strokeLine(98, 244, 98, 226, '#8a5a33', 2.4);
+  if (!mods.has('castleFlag')) fillTriangle(98, 226, 113, 231, 98, 236, '#2e86c1');
+  fillCircle(98, 225, 2, '#e74c3c');
+  // bucket + spade beside the castle (bucket colour is a difference)
+  fillQuad(131, 256, 149, 256, 146, 274, 134, 274, mods.has('bucket') ? '#2e86c1' : '#e74c3c');
+  fillEllipse(140, 256, 9, 2.6, '#f2cd85');
+  g.strokeStyle = '#5d6d7e'; g.lineWidth = 2;
+  g.beginPath(); g.arc(140, 256, 8, Math.PI, 0); g.stroke();
+  strokeLine(152, 268, 160, 258, '#f5b041', 3);
+  fillEllipse(162, 256, 4.4, 3, '#f5b041');
+}
+
+function drawBeachBall(x, y, mods) {
+  drawSoftShadow(x, y + 15, 19, 4.4);
+  fillCircle(x, y, 16, '#fdf6e3');
+  const wedges = mods.has('beachBall') ? ['#9b59b6', '#fdf6e3', '#27ae60', '#fdf6e3', '#e67e22'] : ['#e74c3c', '#fdf6e3', '#2e86c1', '#fdf6e3', '#f5b041'];
+  for (let i = 0; i < 5; i++) {
+    g.fillStyle = wedges[i];
+    g.beginPath(); g.moveTo(x, y);
+    g.arc(x, y, 16, -Math.PI / 2 + i * Math.PI * 2 / 5, -Math.PI / 2 + (i + 1) * Math.PI * 2 / 5);
+    g.closePath(); g.fill();
+  }
+  g.strokeStyle = 'rgba(90,60,30,0.3)'; g.lineWidth = 1.4;
+  g.beginPath(); g.arc(x, y, 16, 0, Math.PI * 2); g.stroke();
+  fillCircle(x - 5, y - 6, 3, 'rgba(255,255,255,0.55)');
+}
+
+function drawCrab(x, y) {
+  drawSoftShadow(x, y + 9, 16, 3.4);
+  for (let i = -1; i <= 1; i++) {
+    strokeLine(x - 8, y + 3, x - 16, y + 8 + i * 3, '#e67e22', 2.2);
+    strokeLine(x + 8, y + 3, x + 16, y + 8 + i * 3, '#e67e22', 2.2);
+  }
+  fillEllipse(x, y, 11, 7, '#e67e22');
+  fillCircle(x - 13, y - 6, 5, '#e67e22'); fillCircle(x + 13, y - 6, 5, '#e67e22');
+  fillCircle(x - 14.6, y - 7.6, 2, '#fdf0d8'); fillCircle(x + 14.6, y - 7.6, 2, '#fdf0d8');
+  strokeLine(x - 3, y - 6, x - 4, y - 11, '#c95d1e', 2);
+  strokeLine(x + 3, y - 6, x + 4, y - 11, '#c95d1e', 2);
+  fillCircle(x - 4, y - 12, 2.2, '#ffffff'); fillCircle(x + 4, y - 12, 2.2, '#ffffff');
+  fillCircle(x - 4, y - 12, 1.1, '#222'); fillCircle(x + 4, y - 12, 1.1, '#222');
+}
+
+function paintBeachBoardwalk(mods) {
+  // bright midday sky, sea band, sand — large shapes that read small
+  skyGradient('#7fd4f7', '#bdeffc', '#ffe9b8');
+  sceneVignette('rgba(30,90,130,0.13)');
+  if (!mods.has('sun')) { fillCircle(48, 36, 16, '#ffdf6b'); fillCircle(48, 36, 24, 'rgba(255,223,107,0.32)'); }
+  drawCloud(112, 30, 0.95, 'rgba(255,255,255,0.95)');
+  drawCloud(216, 22, 0.75, 'rgba(255,255,255,0.9)');
+  drawCloud(330, 78, 0.6, 'rgba(255,255,255,0.85)');
+  drawBird(150, 38, 1, '#3a6a8a'); drawBird(208, 54, 0.85, '#3a6a8a');
+  if (mods.has('gulls')) drawBird(180, 44, 1.05, '#3a6a8a');
+  drawBird(96, 58, 0.7, '#3a6a8a');
+  // kite with a bow tail (colour + bow count are differences)
+  const kiteColour = mods.has('kite') ? '#9b59b6' : '#e74c3c';
+  fillTriangle(298, 30, 313, 48, 298, 66, kiteColour);
+  fillTriangle(298, 30, 283, 48, 298, 66, '#f7dc6f');
+  strokeLine(283, 48, 313, 48, 'rgba(0,0,0,0.2)', 1.6);
+  g.strokeStyle = 'rgba(90,90,90,0.65)'; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(298, 66); g.quadraticCurveTo(286, 88, 280, 116); g.stroke();
+  const bowCount = mods.has('kiteTail') ? 3 : 5;
+  const bowSpots = [[293, 76], [289, 88], [286, 100], [283, 110], [281, 118]];
+  for (let i = 0; i < bowCount; i++) {
+    const bx = bowSpots[i][0], by = bowSpots[i][1];
+    fillTriangle(bx - 5, by - 3, bx, by, bx - 5, by + 3, '#2ecc71');
+    fillTriangle(bx + 5, by - 3, bx, by, bx + 5, by + 3, '#5dade2');
+  }
+  // sea with sparkle, foam edge and swimmers
+  verticalGradient(0, 104, SCENE_W, 66, [[0, '#3fb6d9'], [0.55, '#57c8e8'], [1, '#a8e6f5']]);
+  const waveRand = mulberry32(8808);
+  for (let i = 0; i < 34; i++) {
+    const wx = waveRand() * 340, wy = 110 + waveRand() * 52;
+    strokeLine(wx, wy, wx + 10 + waveRand() * 8, wy, 'rgba(255,255,255,0.55)', 1.6);
+  }
+  drawWaterSparkle(8810, 108, 160, 18);
+  fillCircle(96, 146, 5, '#f0c297'); fillEllipse(96, 153, 9, 3, 'rgba(255,255,255,0.7)');
+  fillCircle(216, 152, 5, '#e8b08a'); fillEllipse(216, 159, 9, 3, 'rgba(255,255,255,0.7)');
+  fillCircle(316, 140, 5, '#f0c297'); fillEllipse(316, 147, 9, 3, 'rgba(255,255,255,0.7)');
+  drawSailboat(150, 140, 1.05, mods.has('sail') ? '#2a9d8f' : '#fdf6e3', 1);
+  drawSailboat(262, 132, 0.82, '#f7dc6f', mods.has('sail2') ? 0.62 : 1);
+  // wooden pier on the right with a fisher
+  fillRectC(288, 148, 84, 8, '#a06a3a');
+  for (let i = 0; i < 9; i++) strokeLine(292 + i * 9, 148, 292 + i * 9, 156, 'rgba(80,50,25,0.5)', 1.6);
+  fillRectC(296, 156, 6, 26, '#7a4a2b'); fillRectC(330, 156, 6, 26, '#7a4a2b'); fillRectC(362, 156, 6, 26, '#7a4a2b');
+  strokeLine(288, 138, 372, 138, '#8a5a33', 2.6);
+  for (let i = 0; i < 6; i++) fillRectC(292 + i * 15, 138, 3.4, 11, '#8a5a33');
+  drawPerson(344, 148, 0.8, '#27ae60', '#5d4037', '#e8b08a', '#f5b041');
+  strokeLine(352, 128, 368, 116, '#5b3a24', 2.2);
+  strokeLine(368, 116, 368, 140, 'rgba(240,240,240,0.7)', 1.1);
+  // sand with speckles, shells and a boardwalk strip
+  verticalGradient(0, 168, SCENE_W, 152, [[0, '#ffe6ae'], [1, '#f5cd7e']]);
+  const foamRand = mulberry32(8811);
+  for (let i = 0; i < 26; i++) fillEllipse(foamRand() * SCENE_W, 166 + foamRand() * 7, 8 + foamRand() * 9, 2.4, 'rgba(255,255,255,0.75)');
+  fillRectC(0, 176, SCENE_W, 11, '#c99e67');
+  for (let i = 0; i < 24; i++) strokeLine(4 + i * 15.5, 176, 4 + i * 15.5, 187, 'rgba(110,75,40,0.45)', 1.8);
+  strokeLine(0, 181, SCENE_W, 181, 'rgba(110,75,40,0.3)', 1.4);
+  const sandRand = mulberry32(8812);
+  for (let i = 0; i < 110; i++) fillCircle(sandRand() * SCENE_W, 192 + sandRand() * 120, 1.3 + sandRand() * 1.2, 'rgba(190,140,70,0.35)');
+  const shellRand = mulberry32(8813);
+  for (let i = 0; i < 16; i++) {
+    const sx = 14 + shellRand() * 344, sy = 250 + shellRand() * 58;
+    fillEllipse(sx, sy, 4.4, 2.8, i % 2 ? '#fff3d6' : '#ffd9e8');
+    strokeLine(sx - 3, sy, sx + 3, sy, 'rgba(190,140,90,0.5)', 1);
+  }
+  // palms frame the scene (right palm coconuts are a difference)
+  drawPalmTree(18, 296, 10, 3);
+  drawPalmTree(356, 298, -9, mods.has('coconut') ? 2 : 3);
+  drawSoftShadow(24, 298, 26, 5);
+  drawSoftShadow(350, 300, 26, 5);
+  // tower, umbrellas, cart, castle — the large midground objects
+  drawLifeguardTower(mods);
+  drawSoftShadow(150, 250, 34, 6);
+  drawBeachUmbrella(142, 198, 42, mods.has('umbrella') ? 5 : 8, '#e74c3c', '#fdf6e3', 248);
+  drawPerson(126, 246, 0.85, '#2e86c1', '#e67e22', '#f0c297', null);
+  fillEllipse(158, 244, 12, 5, '#ff8fab');
+  drawSoftShadow(308, 246, 30, 5.4);
+  drawBeachUmbrella(302, 194, 37, 7, mods.has('umbrella2') ? '#16a085' : '#e67e22', '#fdf6e3', 244);
+  drawPerson(318, 242, 0.85, '#9b59b6', '#34495e', '#e8b08a', '#f7dc6f');
+  drawIceCreamCart(mods);
+  drawPerson(160, 248, 0.9, '#27ae60', '#5d4037', '#f0c297', '#e74c3c');
+  drawSandcastle(mods);
+  // surfboard stuck in the sand
+  drawSoftShadow(242, 258, 13, 3.4);
+  fillEllipse(242, 232, 8, 27, '#5dade2');
+  fillEllipse(242, 232, 4.4, 22, '#f7dc6f');
+  fillEllipse(242, 220, 3, 7, '#e74c3c');
+  // towel (pattern is a difference), starfish and crab (appear), ball
+  drawSoftShadow(196, 304, 32, 5);
+  pathRoundRect(166, 282, 60, 20, 4); g.fillStyle = '#fdf6e3'; g.fill();
+  if (mods.has('towel')) {
+    for (let i = 0; i < 5; i++) fillCircle(176 + i * 11, 292, 3.4, '#5dade2');
+    for (let i = 0; i < 4; i++) fillCircle(181 + i * 11, 298, 2.6, '#ff8fab');
+  } else {
+    fillRectC(166, 286, 60, 4, '#e74c3c'); fillRectC(166, 293, 60, 4, '#2e86c1'); fillRectC(166, 300, 60, 3, '#f5b041');
+  }
+  fillCircle(196, 290, 5, '#f0c297');
+  if (mods.has('starfish')) drawStar(228, 266, 9, '#ff9f68');
+  drawStar(52, 282, 6, '#ffb3a0');
+  drawBeachBall(262, 290, mods);
+  if (mods.has('crab')) drawCrab(322, 272);
+  drawStandingGull(58, 272, 1.05);
+  drawStandingGull(292, 258, 0.9);
+  drawBunting(116, 152, 168, 194, ['#e74c3c', '#f5b041', '#2ecc71', '#5dade2']);
+  drawBunting(234, 196, 272, 176, ['#ff8fab', '#5dade2', '#f5b041', '#2ecc71']);
+  foregroundLayer('shells');
+}
+
+const SCENE_PAINTERS = [paintMorningMarket, paintWorkshop, paintParkPond, paintCozyKitchen, paintHarborDusk, paintLanternNightMarket, paintSnowyVillage, paintBeachBoardwalk];
 
 function paintScene(levelIndex, mods) {
   SCENE_PAINTERS[levelIndex](mods);
