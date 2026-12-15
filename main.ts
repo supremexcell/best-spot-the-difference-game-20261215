@@ -1,0 +1,95 @@
+// Double Take — make.fun entry program (Node 22, standard library only).
+//
+// Hands the game in: copies this repository's game/ and screenshots/ into
+// the output directory ($MAKEFUN_OUTPUT_DIR, or /output in the grader),
+// byte-verifies every copied file against its source with a sha256
+// compare, then writes dossier.json with buildDossier from the vendored
+// make.fun game library. Paths resolve from this file's own location,
+// never from the process working directory. The output directory itself
+// is never deleted — only its contents are cleared, so the run works
+// when /output is a mount whose parent is read-only.
+
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+
+const repoRoot = fileURLToPath(new URL('.', import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// The scorer's caps for this competition: at most 4 screenshots of at
+// most 256 KiB each, at most 993 entries under game/, 48 MiB of game
+// files in all, and no path under game/ longer than 1000 bytes.
+const caps: DossierCaps = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
+
+function sha256(path: string): string {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+function listFiles(dir: string): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...listFiles(full));
+    else if (entry.isFile()) found.push(full);
+  }
+  return found;
+}
+
+function clearContents(dir: string): void {
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir)) {
+    rmSync(join(dir, name), { recursive: true, force: true });
+  }
+}
+
+function copyTreeVerified(from: string, to: string): number {
+  mkdirSync(to, { recursive: true });
+  cpSync(from, to, { recursive: true });
+  let verified = 0;
+  for (const src of listFiles(from)) {
+    const rel = relative(from, src);
+    const dst = join(to, rel);
+    if (!existsSync(dst)) throw new Error(`copy missing: ${rel}`);
+    if (statSync(src).size !== statSync(dst).size || sha256(src) !== sha256(dst)) {
+      throw new Error(`copy differs from source: ${rel}`);
+    }
+    verified++;
+  }
+  return verified;
+}
+
+function main(): void {
+  const gameSrc = join(repoRoot, 'game');
+  const shotsSrc = join(repoRoot, 'screenshots');
+  if (!existsSync(join(gameSrc, 'index.html'))) throw new Error('game/index.html is missing');
+  if (!existsSync(shotsSrc)) throw new Error('screenshots/ is missing');
+
+  clearContents(outDir);
+  const gameFiles = copyTreeVerified(gameSrc, join(outDir, 'game'));
+  const shotFiles = copyTreeVerified(shotsSrc, join(outDir, 'screenshots'));
+
+  let dossier: string;
+  try {
+    dossier = buildDossier(outDir, caps);
+  } catch (err) {
+    if (err instanceof DossierError) {
+      console.error(`dossier refused: ${err.message}`);
+      process.exitCode = 1;
+      return;
+    }
+    throw err;
+  }
+  writeFileSync(join(outDir, 'dossier.json'), dossier);
+  const dossierSha = createHash('sha256').update(dossier).digest('hex');
+  console.log(`handed in ${gameFiles} game file(s), ${shotFiles} screenshot(s), dossier.json ${Buffer.byteLength(dossier)} bytes sha256 ${dossierSha.slice(0, 16)}`);
+}
+
+main();
