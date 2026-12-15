@@ -70,6 +70,26 @@ function copyTreeVerified(from: string, to: string): number {
   return verified;
 }
 
+// Build the dossier for the copied output and write it as
+// dossier.json, returning its sha256 so main() can report the exact
+// bytes handed in. A DossierError (a cap exceeded) is reported and
+// turned into exit code 1 here, keeping main() a straight-line script.
+function writeDossierFile(outDir: string): string | null {
+  let dossier: string;
+  try {
+    dossier = buildDossier(outDir, caps);
+  } catch (err) {
+    if (err instanceof DossierError) {
+      console.error(`dossier refused: ${err.message}`);
+      process.exitCode = 1;
+      return null;
+    }
+    throw err;
+  }
+  writeFileSync(join(outDir, 'dossier.json'), dossier);
+  return createHash('sha256').update(dossier).digest('hex');
+}
+
 function main(): void {
   const gameSrc = join(repoRoot, 'game');
   const shotsSrc = join(repoRoot, 'screenshots');
@@ -82,20 +102,12 @@ function main(): void {
   const gameFiles = copyTreeVerified(gameSrc, join(outDir, 'game'));
   const shotFiles = copyTreeVerified(shotsSrc, join(outDir, 'screenshots'));
 
-  let dossier: string;
-  try {
-    dossier = buildDossier(outDir, caps);
-  } catch (err) {
-    if (err instanceof DossierError) {
-      console.error(`dossier refused: ${err.message}`);
-      process.exitCode = 1;
-      return;
-    }
-    throw err;
-  }
-  writeFileSync(join(outDir, 'dossier.json'), dossier);
-  const dossierSha = createHash('sha256').update(dossier).digest('hex');
-  console.log(`handed in ${gameFiles} game file(s), ${shotFiles} screenshot(s), dossier.json ${Buffer.byteLength(dossier)} bytes sha256 ${dossierSha.slice(0, 16)}`);
+  // Write the dossier through the helper above so the sha256 logged
+  // here is always the hash of the bytes actually on disk.
+  const dossierSha = writeDossierFile(outDir);
+  if (dossierSha === null) return;
+  const dossierBytes = statSync(join(outDir, 'dossier.json')).size;
+  console.log(`handed in ${gameFiles} game file(s), ${shotFiles} screenshot(s), dossier.json ${dossierBytes} bytes sha256 ${dossierSha.slice(0, 16)}`);
 }
 
 main();
