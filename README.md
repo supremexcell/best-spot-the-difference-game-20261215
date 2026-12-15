@@ -12,9 +12,9 @@ desktop browser from its own static files.
 
 ## The game
 
-**Double Take** — five hand-drawn scenes, each shown twice side by side,
-with sneaky changes hidden in the right-hand picture (45 differences in
-all, ramping 5 / 7 / 9 / 11 / 13):
+**Double Take** — seven hand-drawn scenes, each shown twice side by side,
+with sneaky changes hidden in the right-hand picture (77 differences in
+all, ramping 5 / 7 / 9 / 11 / 13 / 15 / 17):
 
 1. **Morning Market** (2:00) — 5 differences: the sun is gone, the sign
    flips from PASAR PAGI to PASAR SORE, the middle awning changes colour,
@@ -35,23 +35,41 @@ all, ramping 5 / 7 / 9 / 11 / 13):
    changed colour, the boat flag is gone, a buoy is missing, the harbour
    sign changed, a barrel is missing, the fisherman's hat changed, the
    lantern changed colour, the cat is gone, and the anchor grew.
+6. **Lantern Night Market** (4:30) — 15 differences: the moon appeared,
+   the sign flipped from PASAR MALAM to FESTIVAL, two lanterns changed
+   or vanished, the awning and banner changed, the noodle steam is
+   gone, two dumplings are missing, the teapot changed colour, the
+   price tag went 10K → 15K, a hat changed, the floor lantern grew, a
+   dog appeared, and the cat wandered off.
+7. **Snowy Village** (5:00) — 17 differences: the sun is gone, a bird
+   and a tree star appeared, the chimney smoke vanished, the roof
+   changed colour, an icicle is missing, a window went dark, the
+   wreath is gone, the village sign changed, a cat appeared in the
+   window, the lamp changed colour, the snowman's hat, nose and
+   buttons changed, the sled changed colour, the footprints thinned
+   out, and a gift appeared.
 
 Click a difference on EITHER picture to mark it — a green ring and check
 appear on both. A big counter in the top bar always reads "n OF m FOUND ·
-k TO GO", and a FOUND LIST checklist beside the pictures ticks each find
-off by name (unfound differences stay hidden as "?" rows). A magnifier
-(Z key or the ZOOM button) zooms both pictures at the same spot for
-close inspection. There is a countdown timer with a draining bar (red
-and ticking under 10 seconds), 3 hints per level (a pulsing amber ring
-on an unfound difference), +100 points per find with a combo multiplier
-for fast consecutive finds, −10 and a shake for a wrong click, a
-+5-per-second time bonus, star ratings per level, a level-select title
-screen, and a win screen. Keys: H hint, Z magnifier, R restart, 1–5
-level, M mute, Enter confirm, Esc menu. Sound effects are tiny WebAudio
-bleeps generated in code. The source is split by job:
-`game/differences.js` (difference data), `game/scenes.js` (scene
-painters), `game/audio.js` (WebAudio bleeps), `game/game.js` (state,
-input, HUD, checklist, magnifier), with `game/index.html` as the shell.
+k TO GO", a live accuracy percentage tracks your clicking, a combo
+streak pill lights up at three fast finds in a row, and a FOUND LIST
+checklist beside the pictures ticks each find off by name (unfound
+differences stay hidden as "?" rows). A magnifier (Z key or the ZOOM
+button) zooms both pictures at the same spot for close inspection.
+There is a countdown timer with a draining bar (red and ticking under
+10 seconds), 3 hints per level (a pulsing amber ring on an unfound
+difference), +100 points per find with a combo multiplier for fast
+consecutive finds, −10 and a shake for a wrong click, a +5-per-second
+time bonus, star ratings and an S/A/B/C letter grade (from accuracy
+and time left) with a confetti celebration at each level's end, a
+level-select title screen with seven scene cards, and a win screen.
+Keys: H hint, Z magnifier, R restart, 1–7 level, M mute, Enter
+confirm, Esc menu. Sound effects are tiny WebAudio bleeps generated
+in code. The source is split by job: `game/differences.js`
+(difference data), `game/effects.js` (particle bursts, rings and
+confetti), `game/scenes.js` (scene painters), `game/audio.js`
+(WebAudio bleeps), `game/game.js` (state, input, HUD, checklist,
+magnifier), with `game/index.html` as the shell.
 
 ## Originality
 
@@ -78,12 +96,14 @@ Play locally: `node serve.ts`, then open http://127.0.0.1:8080 — or open
 Real renders of the game's own code, taken in headless Chrome at
 768×480 (device scale 2):
 
-- `screenshots/1-cover.jpg` — Level 5 (Harbor at Dusk) mid-game: 5 of
-  13 found, 8 to go, checklist ticking
+- `screenshots/1-cover.jpg` — Level 6 (Lantern Night Market) mid-game:
+  6 of 15 found, 9 to go, accuracy 86%, combo streak lit, checklist
+  ticking
 - `screenshots/2-kitchen.jpg` — Level 4 with the magnifier zooming both
   pictures: 5 of 11 found, 6 to go
 - `screenshots/3-hint.jpg` — Level 3 with a hint ring pulsing
-- `screenshots/4-win.jpg` — the win screen, all 45 differences found
+- `screenshots/4-win.jpg` — the win screen over Snowy Village: all 77
+  differences found, S grade, confetti falling
 
 ## License
 
